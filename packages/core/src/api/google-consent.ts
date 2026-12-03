@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { Transaction } from '../db/isolation.ts';
 import { ingestionSources } from '../db/schema/sources.ts';
 import type { SecretBox } from '../settings/secret-box.ts';
+import { SourceUnavailableError } from '../sources/connector.ts';
 import { forgetDriveToken, lockDriveGrant } from '../sources/forget.ts';
 import { openConsentState, pkcePair, sealConsentState } from '../sources/google/consent.ts';
 import {
@@ -92,6 +93,7 @@ const sealGrant = async (
 };
 
 // The grant of the code, or undefined when Google refused the code or gave no refresh token.
+// A code is used once, so a person whose exchange Google failed to answer consents again.
 const exchangeCode = (
   google: SourcesContext['google'],
   client: GoogleClient,
@@ -106,6 +108,12 @@ const exchangeCode = (
     )
     .catch((error: unknown) => {
       if (error instanceof GoogleAuthorizationError) return undefined;
+      if (error instanceof SourceUnavailableError) {
+        throw new ApiError(
+          'source_unavailable',
+          'Google failed or did not answer the end of the consent: connect the source again.',
+        );
+      }
       throw error;
     });
 
@@ -113,7 +121,8 @@ const exchangeCode = (
  * Ends a consent: exchanges the code for a refresh token and seals it in the source, which
  * then runs at once if enabled. A `state` this session did not start, or one older than ten
  * minutes, binds nothing. The person may untick the read access on the consent page: a grant
- * without it is refused, and revoked unless another Drive source holds a token.
+ * without it is refused, and revoked unless another Drive source holds a token. Rejects with
+ * `source_unavailable` when Google failed or did not answer the exchange of the code.
  */
 export const completeGoogleConsent = async (
   { db, secrets, connectors, google }: SourcesContext,

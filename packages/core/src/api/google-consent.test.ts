@@ -10,6 +10,7 @@ import { syntheticPdf } from '../testing/synthetic-files.ts';
 import {
   addSource,
   queuedPolls,
+  sourcesContext,
   storedSource,
   TEST_REDIRECT_URI,
   TEST_SECRETS,
@@ -150,6 +151,23 @@ describe('the consent of Google for a Drive source', () => {
       ({ originalName }) => originalName === 'refused.pdf',
     );
     expect(queued.map(({ payload }) => payload)).toEqual([{ documentId: refused?.id }]);
+  });
+
+  it('answers unavailable while Google fails or does not answer the exchange, binding nothing', async () => {
+    const id = await unconnected();
+    const failing = await startGoogleConsent(harness.context(), id, SESSION);
+    harness.google.failToken(503);
+    await expect(
+      completeGoogleConsent(harness.context(), harness.google.consent(failing.url), SESSION),
+    ).rejects.toMatchObject({ code: 'source_unavailable' });
+
+    // Nothing listens where this context reaches Google.
+    const unreachable = sourcesContext(db());
+    const { url } = await startGoogleConsent(unreachable, id, SESSION);
+    await expect(
+      completeGoogleConsent(unreachable, harness.google.consent(url), SESSION),
+    ).rejects.toMatchObject({ code: 'source_unavailable' });
+    expect((await tokenOf(id)).state).toBe('unset');
   });
 
   it('binds nothing for another session', async () => {

@@ -93,7 +93,7 @@ export const googleConsentRoutes = ({ sources, signedIn }: GoogleConsentRouteDep
         credentials: CREDENTIALS,
         responses: {
           200: jsonResponse('How the consent ended.', googleConsentResultSchema),
-          ...failures(400, 413, 415),
+          ...failures(400, 413, 415, 503),
         },
       }),
       signedIn,

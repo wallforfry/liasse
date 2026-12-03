@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { SourceUnavailableError } from '../connector.ts';
+import { fetchUpstream } from '../upstream.ts';
 import {
   type GoogleClient,
   GoogleAuthorizationError,
@@ -8,6 +10,7 @@ import {
 } from './oauth.ts';
 
 const REQUEST_TIMEOUT_MS = 30_000;
+const TOKEN_ENDPOINT = 'The token endpoint of Google';
 // An access token is not reused in its last minute: a download started then would fail.
 const EXPIRY_MARGIN_MS = 60_000;
 // The token endpoint answers these with 400 or 401 (RFC 6749, 5.2).
@@ -33,19 +36,25 @@ const postForm = async (
   form: Readonly<Record<string, string>>,
   signal: AbortSignal,
 ): Promise<unknown> => {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-    body: new URLSearchParams(form),
-    signal: withTimeout(signal),
-  });
+  const response = await fetchUpstream(
+    TOKEN_ENDPOINT,
+    url,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: new URLSearchParams(form),
+      signal: withTimeout(signal),
+    },
+    signal,
+  );
   const body: unknown = await response.json().catch(() => undefined);
   if (response.ok) return body;
   const refusal = tokenErrorSchema.safeParse(body);
   if (refusal.success && REFUSALS.includes(refusal.data.error)) {
     throw new GoogleAuthorizationError(`Google refused the authorization (${refusal.data.error}).`);
   }
-  throw new Error(`The token endpoint of Google answered ${String(response.status)}.`);
+  const message = `${TOKEN_ENDPOINT} answered ${String(response.status)}.`;
+  throw response.status >= 500 ? new SourceUnavailableError(message) : new Error(message);
 };
 
 interface CachedToken {

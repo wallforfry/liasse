@@ -16,6 +16,9 @@ export interface DriveConnectorDeps {
   readonly drive: string;
 }
 
+// The access token and the metadata, before the download, which has bounds of its own.
+const METADATA_TIMEOUT_MS = 60_000;
+
 const NO_CLIENT =
   'No Google client is saved in the settings: give its client id and secret, then connect ' +
   'the source again.';
@@ -82,7 +85,8 @@ export const createDriveConnector = (
   },
   openFile: (_config, refreshToken, { externalId, checksum }, signal) =>
     asCredentials(async () => {
-      const metadataSignal = signal ?? AbortSignal.timeout(60_000);
+      const timeout = AbortSignal.timeout(METADATA_TIMEOUT_MS);
+      const metadataSignal = signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
       const api = await driveOf(deps, refreshToken, metadataSignal);
       const file = await api.file(externalId, metadataSignal);
       if (file === undefined || file.trashed === true || file.mimeType === FOLDER_TYPE) {

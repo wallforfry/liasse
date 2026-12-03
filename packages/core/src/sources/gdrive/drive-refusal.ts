@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SourceUnavailableError } from '../connector.ts';
 import { DriveFileRefusedError, DriveUnauthorizedError } from './drive-api.ts';
 
 // Drive's error body: `{ "error": { "code", "message", "errors": [{ "reason", ... }] } }`.
@@ -84,12 +85,15 @@ export const refusalOf = ({ status, call, reasons, perFile }: RefusedRequest): E
   const named = reasons.filter((reason) => REASON.test(reason));
   const told = named.length === 0 ? '' : ` (${named.join(', ')})`;
   if (status === 429 || named.some((reason) => LIMIT_REASONS.has(reason))) {
-    return new Error(`Drive limits requests or downloads for now${told}: a later attempt resumes.`);
+    return new SourceUnavailableError(
+      `Drive limits requests or downloads for now${told}: a later attempt resumes.`,
+    );
   }
   const fileRefusal = [...FILE_REFUSALS].find(([reason]) => named.includes(reason));
   if (perFile && status === 403 && fileRefusal !== undefined) {
     const [reason, message] = fileRefusal;
     return new DriveFileRefusedError(`${message} (${reason})`);
   }
-  return new Error(`Drive answered ${String(status)} to ${call}${told}.`);
+  const message = `Drive answered ${String(status)} to ${call}${told}.`;
+  return status >= 500 ? new SourceUnavailableError(message) : new Error(message);
 };

@@ -123,6 +123,61 @@ describe('a Drive source of a running server', () => {
     expect(google.revoked()).toHaveLength(1);
   });
 
+  it('answers 503 while Drive fails, and gives up a download its client gave up', async () => {
+    const folder = google.drive.folder('Invoices');
+    const pdf = (line: string) => buildSyntheticPdf([{ lines: ['Synthetic Energy SA', line] }]);
+    const failing = google.drive.file('failing.pdf', folder, pdf('Invoice SYN-2026-051'));
+    const stalled = google.drive.file('stalled.pdf', folder, pdf('Invoice SYN-2026-052'));
+    const runtime = await start();
+    await connected(runtime, folder);
+    await waitUntil(async () => {
+      const rows = await harness.database().db.select().from(documents);
+      return rows.length === 2 && rows.every(({ status }) => SETTLED_STATUSES.includes(status));
+    });
+    const idOf = async (name: string) =>
+      (await harness.database().db.select().from(documents)).find(
+        ({ originalName }) => originalName === name,
+      )?.id ?? '';
+
+    google.drive.refuse(failing, { status: 503, reason: 'backendError' });
+    const unavailable = await call(runtime, `/documents/${await idOf('failing.pdf')}/file`);
+    expect(unavailable.status).toBe(503);
+    expect(errorBodySchema.parse(await unavailable.json()).error.code).toBe('source_unavailable');
+
+    google.drive.stall(stalled);
+    const client = new AbortController();
+    const download = call(runtime, `/documents/${await idOf('stalled.pdf')}/file`, {
+      signal: client.signal,
+    });
+    await waitUntil(() => google.stalledDownloads().received === 1);
+    client.abort();
+    await expect(download).rejects.toThrow();
+    await waitUntil(() => google.stalledDownloads().closed === 1);
+  });
+
+  it('answers 503 when the token endpoint of Google fails during a consent', async () => {
+    const runtime = await start();
+    const created = await callAsPerson(
+      runtime,
+      '/sources',
+      json('POST', { kind: 'gdrive', name: 'Synthetic Drive', config: { folder_id: 'root' } }),
+    );
+    const { id } = sourceSchema.parse(await created.json());
+    const authorize = await callAsPerson(runtime, `/sources/${id}/google/authorize`, {
+      method: 'POST',
+    });
+    const { url } = googleConsentSchema.parse(await authorize.json());
+    const { code, state } = google.consent(url);
+    google.failToken(502);
+    const completed = await callAsPerson(
+      runtime,
+      '/sources/google/complete',
+      json('POST', { code, state }),
+    );
+    expect(completed.status).toBe(503);
+    expect(errorBodySchema.parse(await completed.json()).error.code).toBe('source_unavailable');
+  });
+
   it('answers a consent of another session with no source bound', async () => {
     const runtime = await start();
     const created = await callAsPerson(

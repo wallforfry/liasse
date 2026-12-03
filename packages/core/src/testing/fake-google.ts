@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { GoogleClient, GoogleEndpoints } from '../sources/google/oauth.ts';
 import { createFakeDriveState, type FakeDriveState } from './fake-drive.ts';
 import { driveReply, type DriveReply } from './fake-drive-api.ts';
-import { type ConsentChoice, createFakeOAuth } from './fake-oauth.ts';
+import { type ConsentChoice, createFakeOAuth, type FakeReply } from './fake-oauth.ts';
 
 /**
  * The HTTP contract of Google that Liasse uses, served on a local port: the token and
@@ -20,12 +20,17 @@ export interface FakeGoogle {
   /** A refresh token for the read access to Drive, as a completed consent leaves one. */
   readonly grant: () => string;
   readonly revoked: () => readonly string[];
+  /** The next `times` requests to the token endpoint answer `status`, as an outage of Google. */
+  readonly failToken: (status: number, times?: number) => void;
   /** The paths and queries of the Drive API requests, in order. */
   readonly driveRequests: () => readonly string[];
+  /** The downloads of stalled files received, and those whose connection then closed. */
+  readonly stalledDownloads: () => { readonly received: number; readonly closed: number };
   readonly close: () => Promise<void>;
 }
 
 const send = (response: ServerResponse, reply: DriveReply): void => {
+  if ('stalled' in reply) return;
   if ('bytes' in reply) {
     response.writeHead(reply.status, { 'content-type': 'application/octet-stream' });
     response.end(Buffer.from(reply.bytes));
@@ -52,21 +57,34 @@ export const startFakeGoogle = async (): Promise<FakeGoogle> => {
   const oauth = createFakeOAuth();
   const drive = createFakeDriveState();
   const driveRequests: string[] = [];
+  const tokenFailure = { status: 500, left: 0 };
+  const stalls = { received: 0, closed: 0 };
+  const tokenReply = (form: URLSearchParams): FakeReply => {
+    if (tokenFailure.left === 0) return oauth.token(form);
+    tokenFailure.left -= 1;
+    return { status: tokenFailure.status, body: { error: 'backend_error' } };
+  };
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://fake.test');
     if (request.method === 'POST') {
       void readForm(request).then((form) => {
-        if (url.pathname === '/token') send(response, oauth.token(form));
+        if (url.pathname === '/token') send(response, tokenReply(form));
         else if (url.pathname === '/revoke') send(response, oauth.revoke(form));
         else send(response, { status: 404, body: {} });
       });
       return;
     }
     driveRequests.push(`${url.pathname}${url.search}`);
-    send(
-      response,
-      oauth.authorizes(request.headers.authorization) ? driveReply(drive, url) : UNAUTHORIZED,
-    );
+    const reply = oauth.authorizes(request.headers.authorization)
+      ? driveReply(drive, url)
+      : UNAUTHORIZED;
+    if ('stalled' in reply) {
+      stalls.received += 1;
+      response.once('close', () => {
+        stalls.closed += 1;
+      });
+    }
+    send(response, reply);
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -85,7 +103,12 @@ export const startFakeGoogle = async (): Promise<FakeGoogle> => {
     consent: oauth.consent,
     grant: oauth.grant,
     revoked: oauth.revoked,
+    failToken: (status, times = 1) => {
+      tokenFailure.status = status;
+      tokenFailure.left = times;
+    },
     driveRequests: () => [...driveRequests],
+    stalledDownloads: () => ({ ...stalls }),
     close: async () => {
       server.closeAllConnections();
       server.close();
