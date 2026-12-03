@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { failures, operation } from '../describe.ts';
-import type { AppContext, AppEnv } from '../env.ts';
+import type { AppContext, AppEnv, AppRoutes } from '../env.ts';
 import { failure, HttpFailure, respondWith } from '../errors.ts';
 import { jsonDepth, requireMediaType } from '../guards.ts';
 import type { RouteDeps } from './deps.ts';
@@ -37,7 +37,7 @@ const NOT_ALLOWED_OPERATION = operation({
 });
 
 /** MCP over Streamable HTTP, behind the credentials of the API. */
-export const mcpRoutes = ({ authenticated, report }: McpRouteDeps): Hono<AppEnv> =>
+export const mcpRoutes = ({ authenticated, report }: McpRouteDeps): AppRoutes =>
   new Hono<AppEnv>()
     .post(
       PATH,

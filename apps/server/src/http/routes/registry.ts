@@ -39,7 +39,7 @@ import {
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { failures, jsonResponse, operation, valid } from '../describe.ts';
-import type { AppEnv } from '../env.ts';
+import type { AppEnv, AppRoutes } from '../env.ts';
 import { jsonBody } from '../guards.ts';
 import { flagParam, idParam, integerParam, listParam } from '../query-params.ts';
 import type { RouteDeps } from './deps.ts';
@@ -88,7 +88,7 @@ const graphQuery = z
 
 const changesQuery = z.strictObject({ kind: text }).pipe(listChangesOptionsSchema);
 
-export const registryRoutes = ({ authenticated }: RouteDeps): Hono<AppEnv> =>
+export const registryRoutes = ({ authenticated }: RouteDeps): AppRoutes =>
   new Hono<AppEnv>()
     .get(
       '/types',
