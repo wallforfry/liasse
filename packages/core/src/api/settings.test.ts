@@ -90,6 +90,28 @@ describe('saveSettings', () => {
     await harness.dispose();
   });
 
+  it('queues the settlement again of the flagged documents when the threshold changes', async () => {
+    await seed();
+    const resettlements = async () =>
+      (await harness.database.db.select({ kind: jobs.kind }).from(jobs)).filter(
+        ({ kind }) => kind === 'resettle_flagged_documents',
+      ).length;
+    const save = (version: number, threshold: number) =>
+      saveSettings(
+        contextOf(),
+        settingsUpdateSchema.parse({
+          version,
+          settings: { ...draft(), pipeline: { confidence_threshold: threshold } },
+        }),
+      );
+    await save(1, 0.7);
+    expect(await resettlements()).toBe(0);
+    await save(2, 0.5);
+    expect(await resettlements()).toBe(1);
+    await save(3, 0.5);
+    expect(await resettlements()).toBe(1);
+  });
+
   it('discards what it prepared when the write fails, so the next save goes through', async () => {
     await seed();
     const { db } = harness.database;
