@@ -25,7 +25,7 @@
     "eval:compare": "pnpm --filter @liasse/eval compare",
     "eval:run": "pnpm --filter @liasse/eval harness",
     "format": "prettier --write .",
-    "lint": "eslint . --max-warnings 0 && prettier --check .",
+    "lint": "oxlint --type-aware --max-warnings 0 --report-unused-disable-directives-severity=error && prettier --check .",
     "test": "vitest run",
     "test:models": "vitest run --config packages/core/vitest.models.config.ts",
     "test:paradedb": "vitest run --config vitest.paradedb.config.ts",
@@ -35,14 +35,12 @@
     "@changesets/cli": "^3.0.3",
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
-    "@eslint/js": "^10.0.1",
+    "@oxlint/plugins": "^1.96.0",
     "@types/node": "^26.6.6",
-    "eslint": "^10.15.0",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-react-refresh": "^0.5.8",
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "prettier": "^3.10.1",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.73.0",
     "vitest": "^5.1.1"
   }
 }

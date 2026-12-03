@@ -20,7 +20,7 @@ Node 22.12 or later on the 22 line, 24.22.3 or later on the 24 line, or 26.5.1 o
 | `pnpm db:migrate`                                  | Apply migrations to `DATABASE_URL` (reads `.env`)                           |
 | `pnpm db:clean-test`                               | Drop the test databases and templates left by killed test runs              |
 | `pnpm db:generate`                                 | Generate a migration from the Drizzle schema                                |
-| `pnpm lint`                                        | ESLint with zero warnings allowed, then Prettier check                      |
+| `pnpm lint`                                        | Oxlint, type-aware, with zero warnings allowed, then Prettier check         |
 | `pnpm format`                                      | Format with Prettier                                                        |
 | `pnpm typecheck`                                   | `tsc --noEmit` on every package                                             |
 | `pnpm test`                                        | Vitest, all packages (needs `pnpm db:up` and `pnpm build`)                  |
@@ -45,6 +45,7 @@ Before pushing, `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` must
 - `packages/mcp` (`@liasse/mcp`): the MCP server.
 - `packages/sdk` (`@liasse/sdk`): the TypeScript client. It depends on `@liasse/contract` and `zod` only.
 - `eval` (`@liasse/eval`, private): the public evaluation set. A synthetic corpus of 50 documents with its ground truth, 20 reference questions, the generator that writes them, the scoring functions and the regression harness, which runs the server of `@liasse/server/runtime` on a throwaway database; see [`eval/README.md`](eval/README.md). Nothing of the application depends on it.
+- `lint/`: the JavaScript plugin that `.oxlintrc.json` loads, for the rules Oxlint does not have.
 - `docs/spec.md`: the design.
 
 Inside `packages/core/src`, one directory per concern. A new concern gets its own directory and its own subpath export.
