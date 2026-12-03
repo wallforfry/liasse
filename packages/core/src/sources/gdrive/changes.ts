@@ -42,6 +42,14 @@ const inTree = (cursor: DriveCursor, file: DriveFile): boolean =>
   (file.id === cursor.root ||
     (file.parents ?? []).some((parent) => Object.hasOwn(cursor.folders, parent)));
 
+// A file of the tree, as an item, or, when it is never taken, as the version it holds:
+// what was read of its earlier bytes is no longer there.
+const fileChange = (walk: DriveWalk, cursor: DriveCursor, file: DriveFile): SourceChange => {
+  const item = fileItem(walk.api, file, walk.signal);
+  if (item !== undefined) return { cursor, item };
+  return { cursor, superseded: { externalId: file.id, checksum: file.md5Checksum ?? null } };
+};
+
 // Whether a file is still read once a shortcut to it is no longer followed.
 const stillReached = async (
   walk: DriveWalk,
@@ -74,8 +82,7 @@ async function* followShortcut(walk: DriveWalk, cursor: DriveCursor, shortcut: D
   if (previous !== undefined && previous !== next.shortcuts[shortcut.id]) {
     yield* targetDropped(walk, next, previous);
   }
-  const item = followed ? fileItem(walk.api, target, walk.signal) : undefined;
-  yield item === undefined ? { cursor: next } : { cursor: next, item };
+  yield followed ? fileChange(walk, next, target) : { cursor: next };
   return next;
 }
 
@@ -100,8 +107,7 @@ async function* visit(walk: DriveWalk, cursor: DriveCursor, file: DriveFile): St
     return entered;
   }
   if (file.mimeType === SHORTCUT_TYPE) return yield* followShortcut(walk, cursor, file);
-  const item = fileItem(walk.api, file, walk.signal);
-  yield item === undefined ? { cursor } : { cursor, item };
+  yield fileChange(walk, cursor, file);
   return cursor;
 }
 

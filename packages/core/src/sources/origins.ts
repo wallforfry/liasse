@@ -1,9 +1,10 @@
 import { isLiveStatus } from '@liasse/contract/domain';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, type SQL, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.ts';
 import { documentOrigins, ingestionSources } from '../db/schema/sources.ts';
 import type { IngestResult, Transaction } from '../ingest/existing-document.ts';
 import { cleanFilename } from '../ingest/untrusted-text.ts';
+import type { SourceVersion } from './connector.ts';
 
 export interface Origin {
   readonly sourceId: string;
@@ -49,14 +50,11 @@ export const recordOrigin = async (
     });
 };
 
-/**
- * Marks the origins of an item its source no longer holds. The documents and their
- * knowledge stay. Resolves to the number of origins newly marked.
- */
-export const markOriginsRemoved = async (
+const markRemoved = async (
   db: Database,
   sourceId: string,
   externalId: string,
+  only?: SQL,
 ): Promise<number> => {
   const marked = await db
     .update(documentOrigins)
@@ -66,8 +64,40 @@ export const markOriginsRemoved = async (
         eq(documentOrigins.sourceId, sourceId),
         eq(documentOrigins.externalId, externalId),
         isNull(documentOrigins.removedAt),
+        only,
       ),
     )
     .returning({ documentId: documentOrigins.documentId });
   return marked.length;
 };
+
+/**
+ * Marks the origins of an item its source no longer holds. The documents and their
+ * knowledge stay. Resolves to the number of origins newly marked.
+ */
+export const markOriginsRemoved = (
+  db: Database,
+  sourceId: string,
+  externalId: string,
+): Promise<number> => markRemoved(db, sourceId, externalId);
+
+/**
+ * Marks removed the origins an item kept at its source recorded for other bytes than those
+ * it holds now, which a run could not take: they no longer serve their document. An origin
+ * without a checksum is of a stored copy, never superseded. Resolves to the number of
+ * origins newly marked.
+ */
+export const markSupersededOrigins = (
+  db: Database,
+  sourceId: string,
+  { externalId, checksum }: SourceVersion,
+): Promise<number> =>
+  markRemoved(
+    db,
+    sourceId,
+    externalId,
+    and(
+      isNotNull(documentOrigins.checksum),
+      sql`${documentOrigins.checksum} IS DISTINCT FROM ${checksum}`,
+    ),
+  );
