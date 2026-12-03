@@ -52,7 +52,7 @@ describe('the error of a document', () => {
   const provider = (retryable: boolean) =>
     new ModelProviderError({ provider: 'p', model: 'm', retryable });
 
-  it.each([
+  it.each<readonly [Error, string, boolean]>([
     [new TextExtractionError('pdf_encrypted', 'secret text'), 'pdf_encrypted', true],
     [new TextExtractionError('pdf_renderer_timeout', 'slow'), 'pdf_renderer_timeout', false],
     [new TextProcessError('text_memory_limit'), 'text_memory_limit', true],
