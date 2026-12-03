@@ -42,12 +42,20 @@ const inTree = (cursor: DriveCursor, file: DriveFile): boolean =>
   (file.id === cursor.root ||
     (file.parents ?? []).some((parent) => Object.hasOwn(cursor.folders, parent)));
 
+// Whether a file is still read once a shortcut to it is no longer followed.
+const stillReached = async (
+  walk: DriveWalk,
+  cursor: DriveCursor,
+  target: string,
+): Promise<boolean> => {
+  if (isShortcutTarget(cursor, target)) return true;
+  const file = await walk.api.file(target, walk.signal);
+  return file !== undefined && inTree(cursor, file);
+};
+
 // A shortcut no longer followed: its target is removed unless something else reaches it.
 async function* targetDropped(walk: DriveWalk, cursor: DriveCursor, target: string): Step {
-  if (isShortcutTarget(cursor, target)) return cursor;
-  const file = await walk.api.file(target, walk.signal);
-  if (file !== undefined && inTree(cursor, file)) return cursor;
-  yield { cursor, removed: target };
+  if (!(await stillReached(walk, cursor, target))) yield { cursor, removed: target };
   return cursor;
 }
 
@@ -117,8 +125,28 @@ async function* listPending(walk: DriveWalk, start: DriveCursor): Step {
   return cursor;
 }
 
-// A folder trashed, deleted or moved out: the files under it are removed. A deleted
-// folder cannot be listed, but Drive reports the deletion of each file it held.
+// Every entry of the folders given, trashed ones included.
+const listAll = async (
+  walk: DriveWalk,
+  folders: ReadonlySet<string>,
+): Promise<readonly DriveFile[]> => {
+  const entries: DriveFile[] = [];
+  for (const folder of folders) {
+    let pageToken: string | undefined;
+    do {
+      const page = await walk.api.children(folder, { pageToken, withTrashed: true }, walk.signal);
+      entries.push(...page.entries);
+      pageToken = page.nextPageToken;
+    } while (pageToken !== undefined);
+  }
+  return entries;
+};
+
+// A folder trashed, deleted or moved out: the files under it are removed, unless a shortcut
+// still followed reaches them, and so are the targets of the shortcuts it held that nothing
+// else reaches. Both are judged against the tree without the folder, and yielded with the
+// cursor before it: a run that stops replays the whole change. A deleted folder cannot be
+// listed, but Drive reports the deletion of each file it held.
 async function* folderLeft(
   walk: DriveWalk,
   cursor: DriveCursor,
@@ -126,25 +154,35 @@ async function* folderLeft(
   listable: boolean,
 ): Step {
   const gone = subtreeOf(cursor.folders, id);
-  let next = cursor;
-  for (const folder of listable ? gone : []) {
-    let pageToken: string | undefined;
-    do {
-      const page = await walk.api.children(folder, { pageToken, withTrashed: true }, walk.signal);
-      for (const file of page.entries) {
-        const target = next.shortcuts[file.id];
-        if (target !== undefined) {
-          next = withShortcut(next, file.id, undefined);
-          yield* targetDropped(walk, next, target);
-        } else if (file.mimeType !== FOLDER_TYPE) {
-          yield { cursor: next, removed: file.id };
-        }
-      }
-      pageToken = page.nextPageToken;
-    } while (pageToken !== undefined);
+  const entries = listable ? await listAll(walk, gone) : [];
+  const dropped = entries.flatMap((file) => {
+    const target = cursor.shortcuts[file.id];
+    return target === undefined ? [] : [{ shortcut: file.id, target }];
+  });
+  const followed = dropped.reduce(
+    (next, { shortcut }) => withShortcut(next, shortcut, undefined),
+    cursor,
+  );
+  const reach = withoutFolders(followed, gone);
+  const removed = entries
+    .filter(
+      (file) =>
+        file.mimeType !== FOLDER_TYPE &&
+        cursor.shortcuts[file.id] === undefined &&
+        !isShortcutTarget(reach, file.id) &&
+        !inTree(reach, file),
+    )
+    .map((file) => file.id);
+  for (const file of removed) yield { cursor, removed: file };
+  for (const target of new Set(dropped.map((shortcut) => shortcut.target))) {
+    if (removed.includes(target) || (await stillReached(walk, reach, target))) continue;
+    yield { cursor, removed: target };
   }
   // The folder read stays the root of the tree, trashed or not.
-  const left = withoutFolders(next, new Set([...gone].filter((folder) => folder !== next.root)));
+  const left = withoutFolders(
+    followed,
+    new Set([...gone].filter((folder) => folder !== cursor.root)),
+  );
   yield { cursor: left };
   return left;
 }
