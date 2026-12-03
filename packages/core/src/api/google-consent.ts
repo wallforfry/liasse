@@ -5,6 +5,7 @@ import { openConsentState, pkcePair, sealConsentState } from '../sources/google/
 import { DRIVE_READONLY_SCOPE, GoogleAuthorizationError } from '../sources/google/oauth.ts';
 import { cancelPolls, queuePollNow } from '../sources/schedule.ts';
 import { forgetDriveToken } from '../sources/forget.ts';
+import { requeueRefusedDocuments } from '../sources/requeue-refused.ts';
 import { updateSourceSecret } from '../sources/secret.ts';
 import { readSource } from '../sources/store.ts';
 import { ApiError } from './errors.ts';
@@ -48,7 +49,8 @@ export const startGoogleConsent = async (
 };
 
 // Stores the refresh token as the source's secret, which clears the flag of refused
-// credentials and runs an enabled source at once. Resolves to false when the source is
+// credentials and runs an enabled source at once, and queues again the documents the refused
+// credentials failed. Resolves to false when the source is
 // gone or no longer a Drive source. The token it replaces is left to end on its own: it
 // may belong to the grant the new one is part of.
 const sealGrant = (
@@ -76,6 +78,7 @@ const sealGrant = (
       .where(eq(ingestionSources.id, sourceId));
     await cancelPolls(tx, sourceId);
     if (row.enabled) await queuePollNow(tx, sourceId);
+    await requeueRefusedDocuments(tx, sourceId);
     return true;
   });
 

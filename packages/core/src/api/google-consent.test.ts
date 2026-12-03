@@ -1,10 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { documents } from '../db/schema/documents.ts';
 import { jobs } from '../db/schema/jobs.ts';
 import { settings as settingsTable } from '../db/schema/settings.ts';
 import { ingestionSources } from '../db/schema/sources.ts';
 import { createDriveHarness, type DriveHarness } from '../sources/gdrive/gdrive.test-helper.ts';
 import { openSourceSecret } from '../sources/secret.ts';
+import { syntheticPdf } from '../testing/synthetic-files.ts';
 import {
   addSource,
   queuedPolls,
@@ -103,6 +105,51 @@ describe('the consent of Google for a Drive source', () => {
 
     expect(await storedSource(db(), id)).toMatchObject({ needsAttention: false });
     expect(await queuedPolls(db())).toHaveLength(1);
+  });
+
+  it('queues again the documents of the source its refused credentials failed', async () => {
+    const { drive } = harness.google;
+    const folder = drive.folder('Invoices');
+    drive.file('refused.pdf', folder, syntheticPdf('refused at the text stage'));
+    drive.file('other-failure.pdf', folder, syntheticPdf('failed for another reason'));
+    const elsewhere = drive.folder('Elsewhere');
+    drive.file('other-source.pdf', elsewhere, syntheticPdf('refused at another source'));
+    const id = await harness.addDriveSource(folder);
+    const other = await harness.addDriveSource(elsewhere);
+    await harness.poll(id);
+    await harness.poll(other);
+    const failWith = async (name: string, error: string) => {
+      await db()
+        .update(documents)
+        .set({ status: 'failed', error })
+        .where(eq(documents.originalName, name));
+    };
+    await failWith('refused.pdf', 'source_credentials_refused');
+    await failWith('other-failure.pdf', 'text_extraction_failed');
+    await failWith('other-source.pdf', 'source_credentials_refused');
+    await db().delete(jobs);
+    const { url } = await startGoogleConsent(harness.context(), id, SESSION);
+
+    await completeGoogleConsent(harness.context(), harness.google.consent(url), SESSION);
+
+    const states = Object.fromEntries(
+      (await harness.liveDocuments()).map(({ originalName, status, error }) => [
+        originalName,
+        { status, error },
+      ]),
+    );
+    expect(states).toEqual({
+      'refused.pdf': { status: 'received', error: null },
+      'other-failure.pdf': { status: 'failed', error: 'text_extraction_failed' },
+      'other-source.pdf': { status: 'failed', error: 'source_credentials_refused' },
+    });
+    const queued = (await db().select().from(jobs)).filter(
+      ({ kind }) => kind === 'process_document',
+    );
+    const [refused] = (await harness.liveDocuments()).filter(
+      ({ originalName }) => originalName === 'refused.pdf',
+    );
+    expect(queued.map(({ payload }) => payload)).toEqual([{ documentId: refused?.id }]);
   });
 
   it('binds nothing for another session', async () => {
