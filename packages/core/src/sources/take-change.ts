@@ -43,6 +43,7 @@ const takeItem = async (
       externalId: item.externalId,
       name: item.name,
       checksum: reference?.checksum ?? null,
+      config: source.config,
     };
     const result = await ingestFile(
       { db, storage, maxFileSize },

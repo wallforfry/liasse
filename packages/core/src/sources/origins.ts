@@ -5,6 +5,8 @@ import { documentOrigins, ingestionSources } from '../db/schema/sources.ts';
 import type { IngestResult, Transaction } from '../ingest/existing-document.ts';
 import { cleanFilename } from '../ingest/untrusted-text.ts';
 import type { SourceVersion } from './connector.ts';
+import { requireConfiguredAs } from './reconfigured.ts';
+import type { StoredSource } from './store.ts';
 
 export interface Origin {
   readonly sourceId: string;
@@ -12,6 +14,8 @@ export interface Origin {
   readonly name: string;
   /** What the source says of the bytes, when it keeps the file; null otherwise. */
   readonly checksum: string | null;
+  /** The configuration of the source the item was read with. */
+  readonly config: StoredSource['config'];
 }
 
 /**
@@ -21,6 +25,10 @@ export interface Origin {
  *
  * An origin seen again takes the name and checksum the source gives now and is no longer
  * marked removed: a file restored at its source serves the document again.
+ *
+ * Throws `SourceReconfiguredError`, which rolls the ingestion back, when the source was
+ * saved with another configuration since the item was read: a save that points it
+ * elsewhere marks its origins removed, and an item read before must not record one again.
  */
 export const recordOrigin = async (
   tx: Transaction,
@@ -29,11 +37,12 @@ export const recordOrigin = async (
 ): Promise<void> => {
   if (!isLiveStatus(result.status)) return;
   const [source] = await tx
-    .select({ id: ingestionSources.id })
+    .select()
     .from(ingestionSources)
     .where(eq(ingestionSources.id, origin.sourceId))
     .for('key share');
   if (source === undefined) return;
+  requireConfiguredAs(source, origin.config);
   const name = cleanFilename(origin.name);
   await tx
     .insert(documentOrigins)
