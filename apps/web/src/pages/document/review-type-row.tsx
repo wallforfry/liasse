@@ -53,12 +53,15 @@ const ReanalysisHint = ({
 
 export const TypeRow = ({
   current,
+  description,
   type,
   draft,
   onChange,
 }: {
   /** The slug of the type the document has, null for an untyped one. */
   readonly current: string | null;
+  /** The description of the current type in the registry; null when unknown. */
+  readonly description: string | null;
   readonly type: DocumentReview['type'];
   readonly draft: TypeDraft;
   readonly onChange: (draft: TypeDraft) => void;
@@ -69,6 +72,7 @@ export const TypeRow = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="font-medium">Type: {current ?? 'untyped'}</p>
+          {description === null ? null : <p className="text-sm">{description}</p>}
           <p className="text-sm text-muted-foreground">
             {type.manual ? 'chosen by hand' : confidenceLabel(type.confidence)}
           </p>

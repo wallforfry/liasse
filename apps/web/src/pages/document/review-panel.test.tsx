@@ -81,9 +81,9 @@ describe('the review panel', () => {
     await user.click(screen.getByRole('button', { name: 'Other values' }));
     expect(screen.getAllByText('Synthetic note')).toHaveLength(2);
     const decision = (name: string) => screen.getByRole('group', { name: `Decision for ${name}` });
-    await user.click(within(decision('reference')).getByRole('button', { name: 'Reject' }));
-    await user.click(within(decision('amount')).getByRole('button', { name: 'Edit' }));
-    const amount = screen.getByLabelText('New value of amount');
+    await user.click(within(decision('Reference')).getByRole('button', { name: 'Reject' }));
+    await user.click(within(decision('Amount')).getByRole('button', { name: 'Edit' }));
+    const amount = screen.getByLabelText('New value of Amount');
     await user.clear(amount);
     await user.click(amount);
     await user.paste('{"amount":13,"currency":"EUR"}');
@@ -97,11 +97,63 @@ describe('the review panel', () => {
     });
   });
 
+  it('says what lowers the confidence, what was left out, and what submitting sends', async () => {
+    const document = {
+      ...FLAGGED_DOCUMENT,
+      review: {
+        ...FLAGGED_DOCUMENT.review,
+        reasons: ['low_confidence', 'rejected_values'],
+        rejected_values: 1,
+        rejections: [{ section: 'core', name: 'due_date', reason: 'quote_not_found', count: 1 }],
+        type: { ...FLAGGED_DOCUMENT.review.type, confidence: 0.5 },
+        values: [reviewed('reference', 'core', true), reviewed('amount', 'core', true)],
+      },
+    };
+    const note = {
+      slug: 'note',
+      aliases: [],
+      description: 'A short synthetic note.',
+      parent_slug: null,
+      version: 1,
+      status: 'stable',
+      fields: {},
+      document_count: 1,
+    };
+    const server = fakeServer((request) => {
+      if (request.path.startsWith('/types')) return json({ types: [note] });
+      return request.path.startsWith('/documents/doc_01FLAGGED') ? json(document) : undefined;
+    });
+    renderApp('/documents/doc_01FLAGGED', server.fetch);
+    const user = userEvent.setup();
+    expect(
+      await screen.findByText(
+        'Least sure: the type (confidence 50%), Reference (confidence 40%), Amount (confidence 40%).',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Due date: the passage the model quoted is on no page of the text.'),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('A short synthetic note.')).toBeInTheDocument();
+    expect(screen.getAllByText('(common value, text)')).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: 'page 2' })[0]).toHaveAttribute(
+      'href',
+      '/documents/doc_01FLAGGED/file#page=2',
+    );
+    expect(
+      screen.getByText('Submitting keeps the type note and accepts 2 values.'),
+    ).toBeInTheDocument();
+    const reference = screen.getByRole('group', { name: 'Decision for Reference' });
+    await user.click(within(reference).getByRole('button', { name: 'Reject' }));
+    expect(
+      screen.getByText('Submitting keeps the type note, accepts 1 value and clears 1 value.'),
+    ).toBeInTheDocument();
+  });
+
   it('resets every decision with Set all to Accept', async () => {
     const server = serve();
     renderApp('/documents/doc_01FLAGGED', server.fetch);
     const user = userEvent.setup();
-    const reference = await screen.findByRole('group', { name: 'Decision for reference' });
+    const reference = await screen.findByRole('group', { name: 'Decision for Reference' });
     await user.click(within(reference).getByRole('button', { name: 'Reject' }));
     await user.click(screen.getByRole('button', { name: 'Set all to Accept' }));
     expect(within(reference).getByRole('button', { name: 'Accept' })).toHaveAttribute(
@@ -154,7 +206,7 @@ describe('the review panel', () => {
     await user.click(screen.getByRole('combobox', { name: 'Type' }));
     await user.click(await screen.findByRole('option', { name: /^invoice/ }));
     expect(screen.getByText('Will be extracted again for the new type.')).toBeInTheDocument();
-    const note = screen.getByRole('group', { name: 'Decision for note' });
+    const note = screen.getByRole('group', { name: 'Decision for Note' });
     expect(within(note).getByRole('button', { name: 'Accept' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Submit review' }));
     await waitFor(() => {
@@ -300,7 +352,7 @@ describe('the review panel', () => {
       const typeDecision = await screen.findByRole('group', { name: 'Decision for the type' });
       await user.click(within(typeDecision).getByRole('button', { name: 'Analyse again' }));
       expect(screen.getAllByText('Will be read again once the type is analysed.')).toHaveLength(3);
-      const issuer = screen.getByRole('group', { name: 'Decision for issuer' });
+      const issuer = screen.getByRole('group', { name: 'Decision for Issuer' });
       expect(within(issuer).getByRole('button', { name: 'Accept' })).toBeDisabled();
       await user.type(screen.getByLabelText('What the document is (optional)'), ' A water bill ');
       await user.click(screen.getByRole('button', { name: 'Analyse the type again' }));

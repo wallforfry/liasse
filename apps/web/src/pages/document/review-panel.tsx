@@ -10,6 +10,8 @@ import {
   CardHeader,
   CardTitle,
 } from '../../components/ui/card.tsx';
+import { documentFilePath } from '../../layout/navigation.ts';
+import { useTypes } from '../types/types-query.ts';
 import { CorrectionProblems } from './correction-problems.tsx';
 import { ValueTable } from './document-parts.tsx';
 import {
@@ -25,6 +27,13 @@ import {
   valueKey,
   valueOf,
 } from './review.ts';
+import {
+  pageHref,
+  rejectionSentence,
+  reviewSummary,
+  valueKindLabel,
+  weakPoints,
+} from './review-labels.ts';
 import { TypeRow } from './review-type-row.tsx';
 import { ValueRow } from './review-value-row.tsx';
 import { useCorrectDocument } from './use-correct-document.ts';
@@ -54,6 +63,10 @@ export const ReviewPanel = ({ document, review }: ReviewPanelProps) => {
   const pending = correct.isPending || reclassify.isPending;
   const asked = reviewedValues(review);
   const others = otherValues(review);
+  const types = useTypes(false);
+  const currentType = types.data?.types.find(({ slug }) => slug === document.type);
+  const weak = review.reasons.includes('low_confidence') ? weakPoints(review) : [];
+  const summary = reviewSummary(draft, document, review);
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -76,6 +89,19 @@ export const ReviewPanel = ({ document, review }: ReviewPanelProps) => {
               <li key={sentence}>{sentence}</li>
             ))}
           </ul>
+          {weak.length === 0 ? null : <p className="mt-2">Least sure: {weak.join(', ')}.</p>}
+          {review.rejections.length === 0 ? null : (
+            <div className="mt-2">
+              <p>Left out by the extraction:</p>
+              <ul className="list-inside list-disc">
+                {review.rejections.map((rejection) => (
+                  <li key={`${rejection.section}.${rejection.name ?? ''}.${rejection.reason}`}>
+                    {rejectionSentence(rejection)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -86,6 +112,7 @@ export const ReviewPanel = ({ document, review }: ReviewPanelProps) => {
           ) : null}
           <TypeRow
             current={document.type}
+            description={currentType?.description ?? null}
             type={review.type}
             draft={draft}
             onChange={(type) => {
@@ -101,6 +128,8 @@ export const ReviewPanel = ({ document, review }: ReviewPanelProps) => {
                 reviewed={value}
                 current={valueOf(document, value)}
                 decision={draft.decisions[valueKey(value)] ?? ACCEPT}
+                kind={valueKindLabel(value, currentType)}
+                pageHref={pageHref(documentFilePath(document.id), document.mime, value.page)}
                 readAgain={readAgainOf(value, draft, document)}
                 onChange={(decision) => {
                   setDraft((current) => ({
@@ -120,6 +149,7 @@ export const ReviewPanel = ({ document, review }: ReviewPanelProps) => {
               />
             </Disclosure>
           )}
+          {summary === null ? null : <p className="text-sm text-muted-foreground">{summary}</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={pending}>
               {submitLabel(reclassification !== null, pending)}
