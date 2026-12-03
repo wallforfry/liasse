@@ -8,16 +8,18 @@ import { documents, isLiveDocument } from '../db/schema/documents.ts';
 import { docTypes } from '../db/schema/registry.ts';
 import { documentFilter } from '../search/filters.ts';
 import type { ApiContext } from './context.ts';
+import { reviewReasons } from './document-review.ts';
 import { SUMMARY_COLUMNS, toDocumentSummary } from './document-view.ts';
 
 /**
  * Documents, most recently ingested first. Tombstones are never listed. The filters are
  * those of search: a type is named by its slug or an alias and brings the documents of
  * the types merged into it, and a name no type bears lists nothing; an entity is named by
- * its id and brings the documents that name it in any entity field.
+ * its id and brings the documents that name it in any entity field. Each document says
+ * why it is flagged for review, by the current threshold.
  */
 export const listDocuments = async (
-  { db }: Pick<ApiContext, 'db'>,
+  { db, confidenceThreshold }: Pick<ApiContext, 'db' | 'confidenceThreshold'>,
   options: ListDocumentsOptions = {},
 ): Promise<DocumentList> => {
   const {
@@ -42,7 +44,7 @@ export const listDocuments = async (
   );
   const [rows, total] = await Promise.all([
     db
-      .select(SUMMARY_COLUMNS)
+      .select({ ...SUMMARY_COLUMNS, provenance: documents.provenance })
       .from(documents)
       .leftJoin(docTypes, eq(docTypes.id, documents.typeId))
       .where(matching)
@@ -52,7 +54,13 @@ export const listDocuments = async (
     db.$count(documents, matching),
   ]);
   return {
-    documents: rows.map(toDocumentSummary),
+    documents: rows.map(({ provenance, ...row }) => {
+      const summary = toDocumentSummary(row);
+      return {
+        ...summary,
+        review_reasons: [...reviewReasons({ ...summary, provenance }, confidenceThreshold)],
+      };
+    }),
     total,
     has_more: offset + rows.length < total,
   };

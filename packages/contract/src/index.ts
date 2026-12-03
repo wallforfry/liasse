@@ -43,6 +43,8 @@ export {
   type DocumentCorrection,
   documentCorrectionSchema,
   type DocumentList,
+  type DocumentListItem,
+  documentListItemSchema,
   documentListSchema,
   type DocumentReclassification,
   documentReclassificationSchema,
