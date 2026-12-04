@@ -38,7 +38,10 @@ export type RetryOutcome = 'queued' | 'not_failed' | 'not_found';
  * Like an upload of the same file, it gives the watched folder its tries back. A document
  * whose last job has not finished failing yet counts as not failed.
  */
-export const retryFailedDocument = (db: Database, documentId: string): Promise<RetryOutcome> =>
+export const retryFailedDocument = (
+  db: Database | Transaction,
+  documentId: string,
+): Promise<RetryOutcome> =>
   db.transaction(async (tx) => {
     // The job that failed a document writes `failed` before the queue fails the job itself,
     // in another transaction: a retry in between would be failed again by that job's

@@ -36,6 +36,11 @@ import {
   graphSchema,
   type Health,
   healthSchema,
+  type JobList,
+  jobListSchema,
+  type JobRetry,
+  jobRetrySchema,
+  type ListJobsRequest,
   type listChangesOptionsSchema,
   type ListDocumentsOptions,
   type ListEntitiesRequest,
@@ -213,6 +218,14 @@ export interface LiasseClient {
   readonly completeGoogleConsent: (answer: GoogleConsentAnswer) => Promise<GoogleConsentResult>;
   /** The latest consolidation runs, the one due last first, the next nightly one left out. */
   readonly listConsolidationRuns: () => Promise<ConsolidationRunList>;
+  /** The jobs queued, running or failed, the newest first; a succeeded one is never listed. */
+  readonly listJobs: (query?: ListJobsRequest) => Promise<JobList>;
+  /** Cancels a queued job; a cancelled processing fails its document. */
+  readonly cancelJob: (id: string) => Promise<void>;
+  /** Queues the work of a failed job again; refused (400) when what it worked on changed. */
+  readonly retryJob: (id: string) => Promise<JobRetry>;
+  /** Removes a failed job without retrying it. */
+  readonly dismissJob: (id: string) => Promise<void>;
   /**
    * Whether the first account is still to be created. This and the two below need no
    * credential: the last two take the setup token the server printed at startup.
@@ -226,6 +239,7 @@ export interface LiasseClient {
 
 const documentPath = (id: string): string => `/documents/${encodeURIComponent(id)}`;
 const sourcePath = (id: string): string => `/sources/${encodeURIComponent(id)}`;
+const jobPath = (id: string): string => `/jobs/${encodeURIComponent(id)}`;
 // The server answers a check that ran out of time with what stopped it: the client waits for
 // that answer, then for reading the source and sending it.
 const SOURCE_CHECK_DEADLINE_MS = SOURCE_CHECK_TIMEOUT_MS + 15_000;
@@ -333,6 +347,15 @@ export const createLiasseClient = (options: ClientOptions): LiasseClient => {
     completeGoogleConsent: async (answer) =>
       post(googleConsentResultSchema, '/sources/google/complete', answer),
     listConsolidationRuns: async () => get(consolidationRunListSchema, '/consolidation/runs'),
+    listJobs: async (query = {}) => get(jobListSchema, '/jobs', query),
+    cancelJob: async (id) => {
+      await send({ method: 'POST', path: `${jobPath(id)}/cancel` });
+    },
+    retryJob: async (id) =>
+      parseJson(jobRetrySchema, await send({ method: 'POST', path: `${jobPath(id)}/retry` })),
+    dismissJob: async (id) => {
+      await send({ method: 'DELETE', path: jobPath(id) });
+    },
     getSetupStatus: async () => get(setupStatusSchema, SETUP_BASE_PATH),
     checkSetup: async (request) => post(settingsCheckSchema, `${SETUP_BASE_PATH}/check`, request),
     completeSetup: async (request) => post(setupResultSchema, SETUP_BASE_PATH, request),

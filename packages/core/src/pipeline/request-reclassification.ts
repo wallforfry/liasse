@@ -1,6 +1,7 @@
 import { SETTLED_STATUSES } from '@liasse/contract/domain';
 import { eq } from 'drizzle-orm';
 import type { Database } from '../db/client.ts';
+import type { Transaction } from '../ingest/existing-document.ts';
 import { documents } from '../db/schema/documents.ts';
 import { writeIfLive } from '../ingest/live-write.ts';
 import { cleanHint } from '../ingest/untrusted-text.ts';
@@ -12,6 +13,11 @@ import { hasPendingWrite } from './pending-write.ts';
 export interface ReclassificationRequest {
   readonly hint?: string | undefined;
   readonly newType?: boolean | undefined;
+  /**
+   * Keeps the hint already on the document instead of `hint`: the retry of a request whose
+   * job failed, which left its hint there.
+   */
+  readonly keepHint?: boolean;
   /**
    * What the document must still be, read under its row lock, for a request that chose it
    * from a list read before; a document that no longer is counts as not settled.
@@ -34,9 +40,9 @@ const withRejected = (rejected: readonly string[], typeId: string | null): reado
  * reclassification chooses until a person sets the type by hand.
  */
 export const requestReclassification = async (
-  db: Database,
+  db: Database | Transaction,
   documentId: string,
-  { hint, newType, onlyIf = () => true }: ReclassificationRequest,
+  { hint, newType, keepHint = false, onlyIf = () => true }: ReclassificationRequest,
 ): Promise<ReclassificationOutcome> => {
   const outcome = await writeIfLive(
     db,
@@ -54,7 +60,9 @@ export const requestReclassification = async (
       await tx
         .update(documents)
         .set({
-          reclassificationHint: cleanHint(hint) ?? null,
+          reclassificationHint: keepHint
+            ? document.reclassificationHint
+            : (cleanHint(hint) ?? null),
           rejectedTypeIds: withRejected(document.rejectedTypeIds, document.typeId),
         })
         .where(eq(documents.id, documentId));

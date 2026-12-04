@@ -29,6 +29,7 @@ const flagged = (id: string, title: string, analysisPending: boolean) => ({
   error: null,
   ingested_at: '2026-11-15T10:00:00.000Z',
   updated_at: '2026-11-15T10:00:00.000Z',
+  review_reasons: ['low_confidence'],
   schema_version: 1,
   hint: null,
   analysis_pending: analysisPending,

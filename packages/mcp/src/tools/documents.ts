@@ -78,12 +78,15 @@ const GET_STATUS_DESCRIPTION =
 
 const LIST_DESCRIPTION =
   'Lists documents, most recently ingested first, with their id, status, type, title, ' +
-  `summary and core values, \`limit\` at a time (${String(DEFAULT_DOCUMENT_LIST_LIMIT)} by ` +
+  'summary, core values and `review_reasons`, why the document is flagged for review ' +
+  '(empty unless its status is `needs_review`), ' +
+  `\`limit\` at a time (${String(DEFAULT_DOCUMENT_LIST_LIMIT)} by ` +
   `default, at most ${String(MAX_DOCUMENT_LIST_LIMIT)}) from \`offset\`, with \`total\` and ` +
   '`has_more`. Filters: `status`, `type` (a slug or an alias), `entity` (an entity id). ' +
   'With `status: needs_review` it is the review queue: the documents a person has to ' +
-  'check; read one with `get_document` and `include: ["review"]` for why, then correct or ' +
-  'confirm it with `update_document`. Proposals for the type registry are ' +
+  'check; for the doubtful values themselves, with their confidence and quote, read one ' +
+  'with `get_document` and `include: ["review"]`, then correct or confirm it with ' +
+  '`update_document`. Proposals for the type registry are ' +
   '`list_pending_changes`, not documents. Private documents are left out unless ' +
   '`private` is `include` or `only`. To find documents by what they say, use `search`; ' +
   `to filter or aggregate on values, use \`query\`. ${UNTRUSTED}`;

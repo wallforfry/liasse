@@ -1,23 +1,13 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { SourceRun } from '@liasse/contract';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.ts';
 import type { JsonObject } from '../db/columns.ts';
 import { ingestionSources } from '../db/schema/sources.ts';
 import { withSessionAdvisoryLock } from '../db/session-lock.ts';
-import type { DeleteDocumentDeps } from '../ingest/delete-document.ts';
-import { FileTooLargeError, IngestError } from '../ingest/errors.ts';
-import { ingestFile } from '../ingest/ingest-file.ts';
-import { cleanFilename } from '../ingest/untrusted-text.ts';
 import type { SecretBox } from '../settings/secret-box.ts';
-import type { Storage } from '../storage/port.ts';
-import {
-  SourceCredentialsError,
-  type SourceConnectors,
-  type SourceItem,
-  SourceItemError,
-} from './connector.ts';
-import { markOriginsRemoved, recordOrigin } from './origins.ts';
-import { replaceOlderVersions } from './versions.ts';
+import { SourceCredentialsError, type SourceConnectors } from './connector.ts';
+import { requireConfiguredAs, SourceReconfiguredError } from './reconfigured.ts';
 import {
   countOutcome,
   EMPTY_TALLY,
@@ -26,107 +16,85 @@ import {
   summaryMessage,
   summaryOf,
 } from './run-summary.ts';
+import { takeChange, type TakeChangeDeps } from './take-change.ts';
 import { cancelPolls, scheduleNextPoll } from './schedule.ts';
 import { connectSource } from './connect.ts';
 import { readSource, type StoredSource } from './store.ts';
 
-export interface SourcePollDeps {
-  readonly db: Database;
-  readonly storage: Storage;
-  /** In bytes; `max_file_size` of the settings. */
-  readonly maxFileSize: number;
+export interface SourcePollDeps extends TakeChangeDeps {
   readonly secrets: SecretBox;
   readonly connectors: SourceConnectors;
-  /** What a deletion of a replaced version runs in its transaction, as any deletion does. */
-  readonly onDocumentDeleted?: DeleteDocumentDeps['onDeleted'];
 }
 
 const lockKey = (sourceId: string) => sql`hashtextextended(${`liasse.source-run:${sourceId}`}, 0)`;
 
 const MINUTE_MS = 60_000;
 
-// An item refused for what it is: the cursor moves past it, and no later run takes it.
-const takeItem = async (
-  { db, storage, maxFileSize, onDocumentDeleted }: SourcePollDeps,
-  source: StoredSource,
-  item: SourceItem,
-): Promise<ItemOutcome> => {
-  const skipped = (reason: string): ItemOutcome => ({
-    kind: 'skipped',
-    item: {
-      external_id: item.externalId,
-      name: cleanFilename(item.name),
-      reason: summaryMessage(reason),
-    },
+// Stored only while the source has the configuration the cursor was read with: a run that
+// read the former one must not overwrite where the saved one starts.
+const saveCursor = (db: Database, source: StoredSource, cursor: JsonObject): Promise<void> =>
+  db.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(ingestionSources)
+      .where(eq(ingestionSources.id, source.id))
+      .for('no key update');
+    if (row === undefined) return;
+    requireConfiguredAs(row, source.config);
+    await tx.update(ingestionSources).set({ cursor }).where(eq(ingestionSources.id, source.id));
   });
-  if (item.size !== undefined && item.size > maxFileSize) {
-    return skipped(new FileTooLargeError(maxFileSize).message);
-  }
-  try {
-    const { reference } = item;
-    const origin = {
-      sourceId: source.id,
-      externalId: item.externalId,
-      name: item.name,
-      checksum: reference?.checksum ?? null,
-    };
-    const result = await ingestFile(
-      { db, storage, maxFileSize },
-      {
-        stream: await item.open(),
-        filename: item.name,
-        source: 'connector',
-        hint: source.hint ?? undefined,
-        private: source.private,
-        byReference: reference !== undefined,
-        onIngested: (tx, ingested) => recordOrigin(tx, origin, ingested),
-      },
-    );
-    const replaced =
-      reference === undefined
-        ? 0
-        : await replaceOlderVersions(
-            onDocumentDeleted === undefined ? { db } : { db, onDeleted: onDocumentDeleted },
-            source.id,
-            item.externalId,
-            result.id,
-          );
-    return { kind: result.duplicate ? 'duplicate' : 'ingested', replaced };
-  } catch (error) {
-    if (error instanceof IngestError || error instanceof SourceItemError) {
-      return skipped(error.message);
-    }
-    throw error;
-  }
-};
-
-const saveCursor = async (db: Database, sourceId: string, cursor: JsonObject): Promise<void> => {
-  await db.update(ingestionSources).set({ cursor }).where(eq(ingestionSources.id, sourceId));
-};
 
 // Every change is handled in order and its cursor stored before the next one is asked for:
 // a run that stops re-reads at most the item it was on, which the hash dedup absorbs.
+// Resolves to whether a save changed the configuration meanwhile, which stopped the read.
 const readChanges = async (
   deps: SourcePollDeps,
   source: StoredSource,
   signal: AbortSignal,
   onOutcome: (outcome: ItemOutcome) => void,
-): Promise<void> => {
+): Promise<boolean> => {
   const session = await connectSource(deps.secrets, deps.connectors, source, signal);
   try {
     for await (const change of session.changes(source.cursor)) {
-      if (change.item !== undefined) onOutcome(await takeItem(deps, source, change.item));
-      if (change.removed !== undefined) {
-        const count = await markOriginsRemoved(deps.db, source.id, change.removed);
-        onOutcome({ kind: 'removed', count });
-      }
-      await saveCursor(deps.db, source.id, change.cursor);
+      for (const outcome of await takeChange(deps, source, change)) onOutcome(outcome);
+      await saveCursor(deps.db, source, change.cursor);
     }
+    return false;
+  } catch (error) {
+    if (error instanceof SourceReconfiguredError) return true;
+    throw error;
   } finally {
     // The run's own outcome matters, not whether the server saw the logout.
     await session.close().catch(() => undefined);
   }
 };
+
+const isRunnable = (source: StoredSource | undefined): source is StoredSource =>
+  source !== undefined && source.enabled && !source.needsAttention;
+
+// The run a save queues finds the lock of this one held and ends: this run reads again with
+// the configuration saved, until it read with the one stored. Resolves to the source as
+// last read, or undefined once it no longer runs.
+const readUntilSettled = async (
+  deps: SourcePollDeps,
+  first: StoredSource,
+  signal: AbortSignal,
+  onOutcome: (outcome: ItemOutcome) => void,
+  onReread: (source: StoredSource) => void,
+): Promise<StoredSource | undefined> => {
+  let source = first;
+  for (;;) {
+    const reconfigured = await readChanges(deps, source, signal, onOutcome);
+    const saved = await readSource(deps.db, source.id);
+    if (!isRunnable(saved)) return undefined;
+    if (!reconfigured && isDeepStrictEqual(saved.config, source.config)) return saved;
+    source = saved;
+    onReread(saved);
+  }
+};
+
+const nextRunAfter = (source: StoredSource, from: Date): Date =>
+  new Date(from.getTime() + source.pollIntervalMinutes * MINUTE_MS);
 
 const finishRun = async (db: Database, sourceId: string, run: SourceRun): Promise<void> => {
   await db.update(ingestionSources).set({ lastRun: run }).where(eq(ingestionSources.id, sourceId));
@@ -158,20 +126,29 @@ const runLocked = async (
   sourceId: string,
   signal: AbortSignal,
 ): Promise<void> => {
-  const source = await readSource(deps.db, sourceId);
-  if (source === undefined || !source.enabled || source.needsAttention) return;
+  const first = await readSource(deps.db, sourceId);
+  if (!isRunnable(first)) return;
   const startedAt = new Date();
-  await scheduleNextPoll(
-    deps.db,
-    sourceId,
-    new Date(startedAt.getTime() + source.pollIntervalMinutes * MINUTE_MS),
-  );
+  await scheduleNextPoll(deps.db, sourceId, nextRunAfter(first, startedAt));
   let tally: RunTally = EMPTY_TALLY;
+  let source = first;
   try {
-    await readChanges(deps, source, signal, (outcome) => {
-      tally = countOutcome(tally, outcome);
-    });
+    const settled = await readUntilSettled(
+      deps,
+      first,
+      signal,
+      (outcome) => {
+        tally = countOutcome(tally, outcome);
+      },
+      (saved) => {
+        source = saved;
+      },
+    );
     await finishRun(deps.db, sourceId, summaryOf(startedAt, tally, null));
+    // A save removes the run queued at the start, and the run it queues finds the lock held.
+    if (settled !== undefined) {
+      await scheduleNextPoll(deps.db, sourceId, nextRunAfter(settled, new Date()));
+    }
   } catch (error) {
     if (error instanceof SourceCredentialsError) {
       const run = summaryOf(startedAt, tally, {
@@ -189,7 +166,9 @@ const runLocked = async (
 
 /**
  * Reads what a source holds since its cursor and ingests it, unless another run of the
- * same source is in progress, in which case it returns at once. A transient failure is
+ * same source is in progress, in which case it returns at once. A save that changes the
+ * configuration during a run stops what it reads with the former one, recording nothing of
+ * the item it was on, and the run reads again with the saved one. A transient failure is
  * recorded and rethrown, for the retries of the queue; a refusal of the credentials
  * stops the polling of the source until a person saves it, or for a Drive source, until a
  * new consent at Google.

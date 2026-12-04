@@ -66,6 +66,16 @@ describe('GET /openapi.json', () => {
     expect(answer('/subjects')).toContain('truncated');
   });
 
+  it('documents the statuses the job routes answer, and no other', () => {
+    const { paths } = documentSchema.parse(raw);
+    const statuses = (path: string, method: string) =>
+      Object.keys(z.record(z.string(), z.unknown()).parse(paths[path]?.[method]?.responses));
+    expect(statuses('/jobs', 'get')).toEqual(['200', '400', '401']);
+    expect(statuses('/jobs/{id}/cancel', 'post')).toEqual(['204', '400', '401', '404']);
+    expect(statuses('/jobs/{id}/retry', 'post')).toEqual(['202', '400', '401', '404']);
+    expect(statuses('/jobs/{id}', 'delete')).toEqual(['204', '400', '401', '404']);
+  });
+
   it('documents the statuses the source routes answer, and no other', () => {
     const { paths } = documentSchema.parse(raw);
     const statuses = (path: string, method: string) =>
@@ -73,6 +83,23 @@ describe('GET /openapi.json', () => {
     expect(statuses('/sources', 'post')).toEqual(['201', '400', '401', '413', '415']);
     expect(statuses('/sources/{id}', 'patch')).toEqual(['200', '400', '401', '404', '413', '415']);
     expect(statuses('/sources/{id}/run', 'post')).toEqual(['202', '400', '401', '404', '409']);
+    expect(statuses('/sources/google/complete', 'post')).toEqual([
+      '200',
+      '400',
+      '401',
+      '413',
+      '415',
+      '503',
+    ]);
+    expect(statuses('/documents/{id}/file', 'get')).toEqual([
+      '200',
+      '400',
+      '401',
+      '404',
+      '409',
+      '410',
+      '503',
+    ]);
   });
 
   it('declares the three credentials and marks /health, the onboarding and the return from Google as public', () => {

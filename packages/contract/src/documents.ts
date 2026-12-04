@@ -52,8 +52,15 @@ export const listDocumentsOptionsSchema = z.strictObject({
 });
 export type ListDocumentsOptions = z.input<typeof listDocumentsOptionsSchema>;
 
+// A document of a list says why it is flagged, so a review queue can be sorted out
+// without opening each document.
+export const documentListItemSchema = documentSummarySchema.extend({
+  review_reasons: documentReviewSchema.shape.reasons,
+});
+export type DocumentListItem = z.output<typeof documentListItemSchema>;
+
 export const documentListSchema = z.object({
-  documents: z.array(documentSummarySchema),
+  documents: z.array(documentListItemSchema),
   total: z.int().describe('How many documents match, whatever the page.'),
   has_more: z.boolean(),
 });

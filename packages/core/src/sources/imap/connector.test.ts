@@ -128,7 +128,7 @@ describe('the IMAP connector', () => {
   });
 
   it('keeps the start date on a server that does not tell its next UID', async () => {
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- applied to its client below
+    // oxlint-disable-next-line typescript/unbound-method -- applied to its client below
     const open = ImapFlow.prototype.mailboxOpen;
     const withoutUidNext = vi
       .spyOn(ImapFlow.prototype, 'mailboxOpen')

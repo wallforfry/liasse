@@ -18,7 +18,7 @@ import type { SecretBox } from '../settings/secret-box.ts';
 import { checkSource as checkStoredSource } from '../sources/check.ts';
 import type { SourceConnectors } from '../sources/connector.ts';
 import { cancelPolls, queuePollNow } from '../sources/schedule.ts';
-import { forgetDriveToken } from '../sources/forget.ts';
+import { forgetDriveToken, lockDriveGrant } from '../sources/forget.ts';
 import type { GoogleClientReader } from '../sources/google/client.ts';
 import type { GoogleOAuth } from '../sources/google/oauth.ts';
 import { openSourceSecret, updateSourceSecret } from '../sources/secret.ts';
@@ -217,22 +217,31 @@ export const updateSource = async (
  * Deletes a source and its queued runs. Its documents stay; what said they came from it
  * goes, so a document whose file stayed at the source can no longer serve it. A run in
  * progress finishes the item it is on, then finds nothing to write to. A Drive source's
- * authorization is revoked at Google when no other Drive source holds one.
+ * authorization is revoked at Google when no other Drive source holds one, decided and
+ * done before the deletion commits, under the lock a consent takes to seal a token.
  */
 export const deleteSource = async (
   { db, secrets, connectors }: SourcesContext,
   id: string,
 ): Promise<void> => {
-  const deleted = await db.transaction(async (tx) => {
+  await db.transaction(async (tx) => {
+    // Read without a lock, which the kind of a source never needs: the lock of the grant
+    // comes before the row, as in a consent.
+    const [source] = await tx
+      .select({ kind: ingestionSources.kind })
+      .from(ingestionSources)
+      .where(eq(ingestionSources.id, id));
+    if (source === undefined) throw sourceNotFound();
+    if (source.kind === 'gdrive') await lockDriveGrant(tx);
     const [row] = await tx.delete(ingestionSources).where(eq(ingestionSources.id, id)).returning();
     if (row === undefined) throw sourceNotFound();
     await cancelPolls(tx, id);
-    return parseSourceRow(row);
+    const deleted = parseSourceRow(row);
+    const secret = openSourceSecret(secrets, deleted.id, deleted.secret);
+    if (deleted.kind === 'gdrive' && secret.state === 'set') {
+      await forgetDriveToken(tx, connectors, secret.value);
+    }
   });
-  const secret = openSourceSecret(secrets, deleted.id, deleted.secret);
-  if (deleted.kind === 'gdrive' && secret.state === 'set') {
-    await forgetDriveToken(db, connectors, secret.value);
-  }
 };
 
 /** Tries the stored credentials and lists the first items the next run would take. */

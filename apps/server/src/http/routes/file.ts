@@ -4,7 +4,7 @@ import { type ApiContext, openDocumentFile } from '@liasse/core/api';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { BEARER_SCHEME, failures, operation, SIGNED_URL_SCHEME, valid } from '../describe.ts';
-import type { AppEnv } from '../env.ts';
+import type { AppEnv, AppRoutes } from '../env.ts';
 import { idParam } from '../query-params.ts';
 
 // Types a browser displays without running anything of the file. Everything else is
@@ -32,12 +32,16 @@ export const contentDisposition = (mime: string, filename: string): string =>
 const servedType = (mime: string): string =>
   supportedMimeSchema.safeParse(mime).success ? mime : FALLBACK_TYPE;
 
-/** The original file of a document, served as data. The web UI serves it the same way. */
+/**
+ * The original file of a document, served as data, read from its source until `signal`,
+ * that of the request, aborts. The web UI serves it the same way.
+ */
 export const documentFileResponse = async (
   api: Pick<ApiContext, 'db' | 'storage' | 'sourceFiles'>,
   id: string,
+  signal: AbortSignal,
 ): Promise<Response> => {
-  const { mime, filename, stream } = await openDocumentFile(api, id);
+  const { mime, filename, stream } = await openDocumentFile(api, id, signal);
   const type = servedType(mime);
   return new Response(Readable.toWeb(stream), {
     headers: {
@@ -62,7 +66,7 @@ export interface FileRouteDeps {
   readonly fileAccess: MiddlewareHandler<AppEnv>;
 }
 
-export const fileRoutes = ({ files, fileAccess }: FileRouteDeps): Hono<AppEnv> =>
+export const fileRoutes = ({ files, fileAccess }: FileRouteDeps): AppRoutes =>
   new Hono<AppEnv>().get(
     '/documents/:id/file',
     operation({
@@ -76,11 +80,13 @@ export const fileRoutes = ({ files, fileAccess }: FileRouteDeps): Hono<AppEnv> =
             'holds it.',
           content: { '*/*': { schema: { type: 'string', format: 'binary' } } },
         },
-        ...failures(400, 404, 409, 410),
+        ...failures(400, 404, 409, 410, 503),
       },
     }),
     fileAccess,
     valid('param', idParam),
     valid('query', grantQuery),
-    async (context) => documentFileResponse(files, context.req.valid('param').id),
+    // `@hono/node-server` aborts the signal of the request when its client disconnects.
+    async (context) =>
+      documentFileResponse(files, context.req.valid('param').id, context.req.raw.signal),
   );

@@ -344,4 +344,38 @@ describe('the features the runtime binds', () => {
     expect((await correct(runtime, id, { private: true })).status).toBe(200);
     expect(await syncs()).toBe(2);
   });
+
+  it('retries a failed Hindsight sync through the integration, and refuses it without one', async () => {
+    const failedSync = async () => {
+      const [row] = await harness
+        .database()
+        .db.insert(jobs)
+        .values({
+          kind: 'hindsight_sync',
+          payload: { documentId: 'doc_synthetic' },
+          status: 'failed',
+        })
+        .returning({ id: jobs.id });
+      return row?.id ?? '';
+    };
+    const retry = (runtime: Runtime, id: string) =>
+      call(runtime, `/jobs/${id}/retry`, { method: 'POST' });
+
+    const without = await start();
+    const refused = await retry(without, await failedSync());
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: { code: 'job_not_retryable' } });
+    await without.stop();
+
+    const runtime = await start(
+      {},
+      { bind: withoutHandlers('hindsight_sync') },
+      { hindsight: { url: 'http://127.0.0.1:9' } },
+    );
+    const failed = await failedSync();
+    expect((await retry(runtime, failed)).status).toBe(202);
+    // The refused one stays failed; the retried one is replaced by a queued sync.
+    const statuses = (await jobsOf('hindsight_sync', 'doc_synthetic')).map(({ status }) => status);
+    expect(statuses.toSorted()).toEqual(['failed', 'queued']);
+  });
 });
