@@ -1,5 +1,5 @@
 import { gdriveSourceConfigSchema } from '@liasse/contract';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { waitUntil } from '../../testing/async.ts';
 import { type FakeGoogle, startFakeGoogle } from '../../testing/fake-google.ts';
 import { syntheticPdf } from '../../testing/synthetic-files.ts';
@@ -80,11 +80,39 @@ describe('the Drive client', () => {
   });
 
   it('answers unavailable when Google closes the connection in the body of a 503', async () => {
-    google.failToken(503, 1, true);
+    google.failToken(503, 1, 'close');
     const oauth = createGoogleOAuth(google.endpoints);
     await expect(
       oauth.accessToken(google.client, google.grant(), new AbortController().signal),
     ).rejects.toBeInstanceOf(SourceUnavailableError);
+  });
+
+  it('answers unavailable when the body of a refusal does not come in time', async () => {
+    google.failToken(400, 1, 'stall');
+    const oauth = createGoogleOAuth(google.endpoints, { timeoutMs: 200 });
+    await expect(
+      oauth.accessToken(google.client, google.grant(), new AbortController().signal),
+    ).rejects.toBeInstanceOf(SourceUnavailableError);
+  });
+
+  it('passes on the abort of its caller in the body of a 503', async () => {
+    google.failToken(503, 1, 'stall');
+    const caller = new AbortController();
+    const realFetch = globalThis.fetch;
+    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (...request) => {
+      const response = await realFetch(...request);
+      caller.abort();
+      return response;
+    });
+    try {
+      const oauth = createGoogleOAuth(google.endpoints);
+      const failure = await oauth
+        .accessToken(google.client, google.grant(), caller.signal)
+        .catch((error: unknown) => error);
+      expect(failure).toBe(caller.signal.reason);
+    } finally {
+      fetched.mockRestore();
+    }
   });
 
   it('opens a file with the signal of its reader, never one bounded by itself', async () => {

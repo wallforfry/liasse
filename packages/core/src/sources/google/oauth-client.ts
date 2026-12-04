@@ -62,11 +62,11 @@ const postForm = async (
   );
   const read = readUpstream(TOKEN_ENDPOINT, () => response.text(), bounded, signal);
   if (response.ok) return jsonOf(await read);
-  // A refusal whose body is cut off is still decided by its status, so a reset 5xx stays
-  // an outage.
+  // A refusal whose body is cut off by the connection is still decided by its status, so a
+  // reset 5xx stays an outage.
   const body = jsonOf(
     await read.catch((error: unknown) => {
-      if (signal.aborted) throw error;
+      if (signal.aborted || error instanceof SourceUnavailableError) throw error;
       return '';
     }),
   );

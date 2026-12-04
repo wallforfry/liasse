@@ -9,7 +9,7 @@ export type DriveReply =
   | FakeReply
   | { readonly status: 200; readonly bytes: Uint8Array }
   | { readonly stalled: 'answer' | 'body' }
-  | { readonly reset: number };
+  | { readonly headers: number; readonly then: 'close' | 'stall' };
 
 const page = <Entry>(entries: readonly Entry[], token: string | null) => {
   const start = token === null ? 0 : Number(token);
