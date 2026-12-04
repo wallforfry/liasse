@@ -68,8 +68,8 @@ describe('a run asked for on the sources page', () => {
   });
 
   it('reads the sources again until the run finishes, then stops', async () => {
-    // The page's read and the one after the request still show the run before.
-    const server = fakeServer(listing(2), sourcesServer());
+    // The page's read, the one after the request and the first of the card still show the run before.
+    const server = fakeServer(listing(3), sourcesServer());
     renderApp('/sources', server.fetch);
     await askForRun();
     expect(server.requests.filter(isRun)).toHaveLength(1);
