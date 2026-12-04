@@ -26,6 +26,16 @@ export interface IngestionSummary {
   readonly not_found: readonly string[];
   /** Documents the pipeline left failed or waiting for a review. */
   readonly unfinished: readonly { readonly id: string; readonly status: string }[];
+  /**
+   * Every document the instance holds, with its status and the confidence it was settled
+   * with (null while an extraction is owed): what a confidence threshold is measured on,
+   * next to the results of the documents.
+   */
+  readonly settled: readonly {
+    readonly id: string;
+    readonly status: string;
+    readonly confidence: number | null;
+  }[];
 }
 
 /** Everything one run measured: what two runs are compared on. */

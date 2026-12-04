@@ -57,6 +57,16 @@ describe('a deterministic run of the harness', () => {
     expect([...statuses]).toEqual(['needs_review']);
   });
 
+  // Nothing extracted, nothing to vouch for the document: its confidence is 0.
+  it('reports the status and the confidence every document was settled with', () => {
+    expect(report.ingestion.settled.map(({ id }) => id).toSorted()).toEqual(
+      corpus.documents.map(({ id }) => id).toSorted(),
+    );
+    expect(new Set(report.ingestion.settled.map(({ confidence }) => confidence))).toEqual(
+      new Set([0]),
+    );
+  });
+
   it('scores what the instance stored for every document as a system output', () => {
     expect(report.documents.results).toHaveLength(corpus.documents.length);
     expect(report.documents.results.filter(({ kind }) => kind === 'invalid')).toEqual([]);

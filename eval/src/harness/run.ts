@@ -47,7 +47,7 @@ const summarizeIngestion = async (
     return liasseId === undefined ? [] : [{ id, liasseId }];
   });
   const rows = await db
-    .select({ id: documents.id, status: documents.status })
+    .select({ id: documents.id, status: documents.status, confidence: documents.confidence })
     .from(documents)
     .where(
       inArray(
@@ -56,6 +56,7 @@ const summarizeIngestion = async (
       ),
     );
   const statusOf = new Map(rows.map(({ id, status }) => [id, status]));
+  const confidenceOf = new Map(rows.map(({ id, confidence }) => [id, confidence]));
   return {
     not_found: corpus.documents
       .filter(({ id }) => ids.liasseOf(id) === undefined)
@@ -63,6 +64,12 @@ const summarizeIngestion = async (
     unfinished: placed.flatMap(({ id, liasseId }) => {
       const status = statusOf.get(liasseId) ?? 'missing';
       return UNFINISHED.some((unfinished) => unfinished === status) ? [{ id, status }] : [];
+    }),
+    settled: placed.flatMap(({ id, liasseId }) => {
+      const status = statusOf.get(liasseId);
+      return status === undefined
+        ? []
+        : [{ id, status, confidence: confidenceOf.get(liasseId) ?? null }];
     }),
   };
 };
