@@ -157,22 +157,15 @@ describe('the jobs page', () => {
     expect(await screen.findByText('No job is queued, running or failed.')).toBeInTheDocument();
   });
 
-  it('cancels at once a job whose cancellation fails no document', async () => {
-    const consolidation: JobView = {
-      ...QUEUED,
-      id: 'job_consolidate',
-      kind: 'consolidate',
-      document_id: null,
-      cancel_fails_document: false,
-    };
-    const server = fakeServer(actions, listing([consolidation]));
+  it('cancels at once a job whose cancellation fails no document, whatever its kind', async () => {
+    const server = fakeServer(actions, listing([{ ...QUEUED, cancel_fails_document: false }]));
     renderApp('/jobs', server.fetch);
     await userEvent
       .setup()
-      .click(await screen.findByRole('button', { name: 'Cancel consolidate job_consolidate' }));
+      .click(await screen.findByRole('button', { name: 'Cancel process_document job_queued' }));
     expect(await screen.findByText('The job was cancelled.')).toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(sent(server.requests, 'POST')).toEqual(['/jobs/job_consolidate/cancel']);
+    expect(sent(server.requests, 'POST')).toEqual(['/jobs/job_queued/cancel']);
   });
 
   it('reads the jobs again while one is queued or running, and stops once none is', async () => {
