@@ -3,7 +3,7 @@ import { cancelJob, dismissJob, listJobs, retryJob } from '@liasse/core/api';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { failures, jsonResponse, operation, valid } from '../describe.ts';
-import type { AppEnv } from '../env.ts';
+import type { AppEnv, AppRoutes } from '../env.ts';
 import { idParam } from '../query-params.ts';
 import type { RouteDeps } from './deps.ts';
 
@@ -13,7 +13,7 @@ const text = z.string().optional();
 
 const listQuery = z.strictObject({ status: text, kind: text }).pipe(listJobsOptionsSchema);
 
-export const jobRoutes = ({ authenticated }: RouteDeps): Hono<AppEnv> =>
+export const jobRoutes = ({ authenticated }: RouteDeps): AppRoutes =>
   new Hono<AppEnv>()
     .get(
       '/jobs',
