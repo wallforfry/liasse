@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { SourceUnavailableError } from '../connector.ts';
-import { fetchUpstream } from '../upstream.ts';
+import { fetchUpstream, readUpstream } from '../upstream.ts';
 import {
   type GoogleClient,
   GoogleAuthorizationError,
@@ -28,6 +28,15 @@ const accessSchema = z.object({
   expires_in: z.number().positive(),
 });
 
+// A body that is not JSON is read as none: the status of the answer then decides.
+const jsonOf = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
 const withTimeout = (signal: AbortSignal, timeoutMs: number): AbortSignal =>
   AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
 
@@ -39,6 +48,7 @@ const postForm = async (
   signal: AbortSignal,
   timeoutMs: number,
 ): Promise<unknown> => {
+  const bounded = withTimeout(signal, timeoutMs);
   const response = await fetchUpstream(
     TOKEN_ENDPOINT,
     url,
@@ -46,11 +56,11 @@ const postForm = async (
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
       body: new URLSearchParams(form),
-      signal: withTimeout(signal, timeoutMs),
+      signal: bounded,
     },
     signal,
   );
-  const body: unknown = await response.json().catch(() => undefined);
+  const body = jsonOf(await readUpstream(TOKEN_ENDPOINT, () => response.text(), bounded, signal));
   if (response.ok) return body;
   const refusal = tokenErrorSchema.safeParse(body);
   if (refusal.success && REFUSALS.includes(refusal.data.error)) {

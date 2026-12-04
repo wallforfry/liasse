@@ -17,6 +17,8 @@ interface StoredFile {
   readonly refusal?: DriveRefusal;
   /** A download of the file is never answered. */
   readonly stalled?: boolean;
+  /** A read of the metadata of the file gets its status and headers, never its body. */
+  readonly bodyStalled?: boolean;
 }
 
 /** A refusal, as Drive answers one: a status and the reason of its body. */
@@ -53,6 +55,8 @@ export interface FakeDriveState {
   readonly refuse: (id: string, refusal: DriveRefusal) => void;
   /** Every later download of the file gets no answer, not even its status. */
   readonly stall: (id: string) => void;
+  /** Every later read of the metadata of the file gets its headers, then nothing. */
+  readonly stallBody: (id: string) => void;
   readonly trash: (id: string) => void;
   readonly restore: (id: string) => void;
   readonly move: (id: string, parent: string) => void;
@@ -128,6 +132,11 @@ export const createFakeDriveState = (): FakeDriveState => {
       const file = files.get(id);
       if (file === undefined) throw new Error(`The fake Drive has no file ${id}`);
       files.set(id, { ...file, stalled: true });
+    },
+    stallBody: (id) => {
+      const file = files.get(id);
+      if (file === undefined) throw new Error(`The fake Drive has no file ${id}`);
+      files.set(id, { ...file, bodyStalled: true });
     },
     trash: (id) => {
       edit(id, { trashed: true });

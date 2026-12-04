@@ -171,6 +171,32 @@ describe('the consent of Google for a Drive source', () => {
     expect((await tokenOf(id)).state).toBe('unset');
   });
 
+  it('exchanges the code with the signal of its caller, never one bounded by itself', async () => {
+    const id = await unconnected();
+    const context = harness.context();
+    const received: AbortSignal[] = [];
+    const recording = {
+      ...context,
+      google: {
+        ...context.google,
+        oauth: {
+          ...context.google.oauth,
+          exchange: (
+            ...[client, exchange, signal]: Parameters<typeof context.google.oauth.exchange>
+          ) => {
+            received.push(signal);
+            return context.google.oauth.exchange(client, exchange, signal);
+          },
+        },
+      },
+    };
+    const { url } = await startGoogleConsent(recording, id, SESSION);
+    const caller = new AbortController().signal;
+    await completeGoogleConsent(recording, harness.google.consent(url), SESSION, caller);
+    expect(received).toHaveLength(1);
+    expect(received[0]).toBe(caller);
+  });
+
   it('answers unavailable when Google gives no answer to the exchange in time', async () => {
     const id = await unconnected();
     const context = harness.context();

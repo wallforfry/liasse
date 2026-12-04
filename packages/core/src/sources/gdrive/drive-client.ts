@@ -1,7 +1,6 @@
 import { Readable } from 'node:stream';
 import { z } from 'zod';
-import { SourceUnavailableError } from '../connector.ts';
-import { fetchUpstream } from '../upstream.ts';
+import { fetchUpstream, readUpstream } from '../upstream.ts';
 import { type DriveApi, driveChangeSchema, driveFileSchema } from './drive-api.ts';
 import { refusalOf, refusalReasons } from './drive-refusal.ts';
 
@@ -55,12 +54,7 @@ export const createDriveApi = (
   ): Promise<Response | undefined> => {
     const url = new URL(`${base}/${path}`);
     url.search = new URLSearchParams(query).toString();
-    const token = await accessToken(signal).catch((error: unknown) => {
-      if (!signal.aborted || caller?.aborted === true) throw error;
-      throw new SourceUnavailableError('Google did not give an access token in time.', {
-        cause: error,
-      });
-    });
+    const token = await readUpstream('Google', () => accessToken(signal), signal, caller);
     const authorization = `Bearer ${token}`;
     const response = await fetchUpstream(
       'Drive',
@@ -84,7 +78,8 @@ export const createDriveApi = (
   ): Promise<Output | undefined> => {
     const timed = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
     const response = await request(path, query, { signal: timed, caller: signal });
-    return response === undefined ? undefined : schema.parse(await response.json());
+    if (response === undefined) return undefined;
+    return schema.parse(await readUpstream('Drive', () => response.json(), timed, signal));
   };
   const required = <Output>(value: Output | undefined, what: string): Output => {
     if (value === undefined) throw new Error(`Drive knows no ${what}.`);

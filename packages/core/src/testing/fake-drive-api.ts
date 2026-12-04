@@ -6,7 +6,9 @@ const PAGE_SIZE = 2;
 
 /** A reply of the Drive API: JSON, the bytes of a file, or none at all. */
 export type DriveReply =
-  FakeReply | { readonly status: 200; readonly bytes: Uint8Array } | { readonly stalled: true };
+  | FakeReply
+  | { readonly status: 200; readonly bytes: Uint8Array }
+  | { readonly stalled: 'answer' | 'body' };
 
 const page = <Entry>(entries: readonly Entry[], token: string | null) => {
   const start = token === null ? 0 : Number(token);
@@ -72,7 +74,8 @@ export const driveReply = (drive: FakeDriveState, url: URL): DriveReply => {
       body: { error: { code: status, message: 'Synthetic refusal.', errors: [{ reason }] } },
     };
   }
-  if (download && file.stalled === true) return { stalled: true };
+  if (download && file.stalled === true) return { stalled: 'answer' };
+  if (!download && file.bodyStalled === true) return { stalled: 'body' };
   if (download) {
     return { status: 200, bytes: file.bytes ?? new Uint8Array() };
   }

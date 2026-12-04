@@ -22,8 +22,11 @@ export interface FakeGoogle {
   readonly revoked: () => readonly string[];
   /** The next `times` requests to the token endpoint answer `status`, as an outage of Google. */
   readonly failToken: (status: number, times?: number) => void;
-  /** The next `times` requests to the token endpoint get no answer, not even a status. */
-  readonly stallToken: (times?: number) => void;
+  /**
+   * The next `times` requests to the token endpoint get no answer, not even a status, or
+   * with `body` their status and headers only.
+   */
+  readonly stallToken: (times?: number, part?: 'answer' | 'body') => void;
   /** The paths and queries of the Drive API requests, in order. */
   readonly driveRequests: () => readonly string[];
   /** The downloads of stalled files received, and those whose connection then closed. */
@@ -32,7 +35,13 @@ export interface FakeGoogle {
 }
 
 const send = (response: ServerResponse, reply: DriveReply): void => {
-  if ('stalled' in reply) return;
+  if ('stalled' in reply) {
+    if (reply.stalled === 'body') {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.flushHeaders();
+    }
+    return;
+  }
   if ('bytes' in reply) {
     response.writeHead(reply.status, { 'content-type': 'application/octet-stream' });
     response.end(Buffer.from(reply.bytes));
@@ -61,11 +70,11 @@ export const startFakeGoogle = async (): Promise<FakeGoogle> => {
   const driveRequests: string[] = [];
   const tokenFailure = { status: 500, left: 0 };
   const stalls = { received: 0, closed: 0 };
-  const tokenStalls = { left: 0 };
+  const tokenStalls: { left: number; part: 'answer' | 'body' } = { left: 0, part: 'answer' };
   const tokenReply = (form: URLSearchParams): DriveReply => {
     if (tokenStalls.left > 0) {
       tokenStalls.left -= 1;
-      return { stalled: true };
+      return { stalled: tokenStalls.part };
     }
     if (tokenFailure.left === 0) return oauth.token(form);
     tokenFailure.left -= 1;
@@ -114,8 +123,9 @@ export const startFakeGoogle = async (): Promise<FakeGoogle> => {
       tokenFailure.status = status;
       tokenFailure.left = times;
     },
-    stallToken: (times = 1) => {
+    stallToken: (times = 1, part = 'answer') => {
       tokenStalls.left = times;
+      tokenStalls.part = part;
     },
     driveRequests: () => [...driveRequests],
     stalledDownloads: () => ({ ...stalls }),
