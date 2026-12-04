@@ -1,7 +1,7 @@
 import { and, asc, eq, exists, isNull, notExists, sql } from 'drizzle-orm';
+import type { Transaction } from '../db/isolation.ts';
 import { documents } from '../db/schema/documents.ts';
 import { documentOrigins } from '../db/schema/sources.ts';
-import type { Transaction } from '../ingest/existing-document.ts';
 import { pendingProcessingOf } from '../ingest/process-document-job.ts';
 import { requeueFailed } from '../ingest/requeue-failed.ts';
 import type { PipelineErrorCode } from '../pipeline/errors.ts';
