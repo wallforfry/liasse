@@ -1,9 +1,4 @@
-import {
-  pipelineSettingsSchema,
-  type Settings,
-  type SettingsDraft,
-  settingsDraftSchema,
-} from '@liasse/contract';
+import { type Settings, type SettingsDraft, settingsDraftSchema } from '@liasse/contract';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database } from '../db/client.ts';
@@ -138,10 +133,9 @@ export const storedSettingsVersion = async (db: SettingsExecutor): Promise<numbe
   return row?.version ?? 0;
 };
 
-const confidenceThresholdSchema = pipelineSettingsSchema.shape.confidence_threshold;
-
 /**
- * The `confidence_threshold` of the saved settings, or `fallback` while none were saved.
+ * The `confidence_threshold` of the saved settings, or `fallback` while none were saved. The
+ * document is parsed as `readSettings` parses it, so a row it refuses is refused here too.
  * The row is read `FOR SHARE`, which a save's update waits for and which waits for a save
  * in progress: called in the transaction of a settlement, the threshold it reads is the
  * one in force when that transaction commits.
@@ -151,15 +145,13 @@ export const readConfidenceThreshold = async (
   fallback: number,
 ): Promise<number> => {
   const [row] = await db
-    .select({
-      threshold: sql<unknown>`${settingsTable.document} #> '{pipeline,confidence_threshold}'`,
-    })
+    .select({ document: settingsTable.document })
     .from(settingsTable)
     .for('share');
   if (row === undefined) return fallback;
-  const threshold = confidenceThresholdSchema.safeParse(row.threshold ?? undefined);
-  if (!threshold.success) throw new StoredSettingsError(INVALID_ROW);
-  return threshold.data;
+  const document = settingsDraftSchema.safeParse(row.document);
+  if (!document.success) throw new StoredSettingsError(INVALID_ROW);
+  return document.data.pipeline.confidence_threshold;
 };
 
 export interface SettingsWrite {

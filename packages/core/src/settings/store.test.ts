@@ -143,6 +143,16 @@ describe('the settings store', () => {
     );
   });
 
+  it('refuses a stored null threshold rather than falling back', async () => {
+    await database.db
+      .insert(settingsTable)
+      .values({ version: 1, document: { pipeline: { confidence_threshold: null } } });
+    await expect(readSettings(deps())).rejects.toBeInstanceOf(StoredSettingsError);
+    await expect(readConfidenceThreshold(database.db, 0.7)).rejects.toBeInstanceOf(
+      StoredSettingsError,
+    );
+  });
+
   it('holds a save back until the transaction that read the threshold ends', async () => {
     await writeSettings(deps(), { expectedVersion: 0, settings: withThreshold(0.5) });
     const saves: Promise<unknown>[] = [];
