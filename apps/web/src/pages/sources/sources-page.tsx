@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/button.tsx';
 import { Skeleton } from '../../components/ui/skeleton.tsx';
 import { NEW_SOURCE_PATH } from '../../layout/navigation.ts';
 import { SourceCard } from './source-card.tsx';
-import { SOURCES_QUERY_KEY } from './sources-query.ts';
+import { sourcesQuery } from './sources-query.ts';
 
 const NoSource = () => (
   <div className="flex max-w-2xl flex-col gap-2 text-sm text-muted-foreground">
@@ -23,10 +23,7 @@ const NoSource = () => (
 /** The ingestion sources: one card each, oldest first. */
 export const SourcesPage = () => {
   const client = useClient();
-  const sources = useQuery({
-    queryKey: SOURCES_QUERY_KEY,
-    queryFn: async () => (await client.listSources()).sources,
-  });
+  const sources = useQuery(sourcesQuery(client));
 
   const body = (() => {
     if (sources.isPending) return <Skeleton className="h-48 w-full max-w-2xl" />;

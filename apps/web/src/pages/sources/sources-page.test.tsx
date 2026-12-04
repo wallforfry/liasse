@@ -109,7 +109,9 @@ describe('the sources page', () => {
 
     await userEvent.setup().click((await card()).getByRole('button', { name: 'Run now' }));
 
-    expect(await screen.findByText('A run is queued.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('A run is queued. This card shows what it did once it finishes.'),
+    ).toBeInTheDocument();
     expect(server.requests.filter(isRun)).toHaveLength(1);
   });
 

@@ -4,8 +4,16 @@ import { CircleAlertIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert.tsx';
 import { formatTime, plural } from '../../lib/format.ts';
 
-const countsOf = ({ ingested, duplicates, skipped }: SourceRun): string =>
-  `${String(ingested)} ingested, ${plural(duplicates, 'duplicate')}, ${String(skipped)} skipped.`;
+// Only a source that follows its files, such as a Drive folder, removes or replaces
+// documents: a zero there would be noise on every mailbox run.
+const countsOf = ({ ingested, duplicates, skipped, removed, replaced }: SourceRun): string =>
+  [
+    `${String(ingested)} ingested`,
+    plural(duplicates, 'duplicate'),
+    `${String(skipped)} skipped`,
+    ...(removed === 0 ? [] : [`${String(removed)} removed at the source and kept`]),
+    ...(replaced === 0 ? [] : [`${String(replaced)} replaced by a new version`]),
+  ].join(', ') + '.';
 
 const REFUSED: Readonly<Record<SourceKind, string>> = {
   imap: 'The run stopped: the password was refused',
