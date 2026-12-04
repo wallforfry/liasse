@@ -5,9 +5,12 @@ import { chunks, documentPages, documents } from '../db/schema/documents.ts';
 import { jobs } from '../db/schema/jobs.ts';
 import { documentDates, documentLinks, facts, subjects } from '../db/schema/knowledge.ts';
 import { docTypes, entities } from '../db/schema/registry.ts';
+import { settings } from '../db/schema/settings.ts';
 import { deriveIdentifierKey } from '../entities/sensitive.ts';
 import { createIngestHarness, type IngestHarness } from '../ingest/harness.test-helper.ts';
 import { ingestFile } from '../ingest/ingest-file.ts';
+import { createSecretBox } from '../settings/secret-box.ts';
+import { writeSettings } from '../settings/store.ts';
 import { createFakeEmbedder } from '../testing/fake-embedder.ts';
 import {
   createFakeTextModel,
@@ -16,6 +19,7 @@ import {
 } from '../testing/fake-text-model.ts';
 import { createFakeVisionModel } from '../testing/fake-vision-model.ts';
 import { syntheticPdf } from '../testing/synthetic-files.ts';
+import { syntheticSettings } from '../testing/synthetic-settings.ts';
 import type { ExtractedText } from '../text/types.ts';
 import { entitiesOf } from './bindings.ts';
 import type { EntityMentionInput, EntityResolver, PipelineDeps } from './deps.ts';
@@ -110,6 +114,8 @@ export interface PipelineHarness {
   /** Ingests synthetic bytes; the text of the document is whatever `extractText` answers. */
   readonly ingest: (label: string, hint?: string) => Promise<string>;
   readonly document: (id: string) => Promise<typeof documents.$inferSelect>;
+  /** Saves settings with this `confidence_threshold`, which `reset` removes. */
+  readonly saveConfidenceThreshold: (threshold: number) => Promise<void>;
   readonly reset: () => Promise<void>;
   readonly dispose: () => Promise<void>;
 }
@@ -164,6 +170,16 @@ export const createPipelineHarness = async (): Promise<PipelineHarness> => {
       if (row === undefined) throw new Error(`The document ${id} does not exist`);
       return row;
     },
+    saveConfidenceThreshold: async (threshold) => {
+      const written = await writeSettings(
+        { db, secrets: createSecretBox('synthetic-auth-secret-0123456789abcdef') },
+        {
+          expectedVersion: 0,
+          settings: syntheticSettings({ pipeline: { confidence_threshold: threshold } }),
+        },
+      );
+      if (written === undefined) throw new Error('Settings were already saved');
+    },
     reset: async () => {
       indexed.length = 0;
       fakeEntities.clear();
@@ -181,6 +197,7 @@ export const createPipelineHarness = async (): Promise<PipelineHarness> => {
       await db.delete(documents);
       await db.delete(docTypes);
       await db.delete(entities);
+      await db.delete(settings);
       await ingestHarness.reset();
     },
     dispose: () => ingestHarness.dispose(),

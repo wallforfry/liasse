@@ -3,8 +3,10 @@ import { settings as settingsTable } from '../db/schema/settings.ts';
 import { syntheticSettings } from '../testing/synthetic-settings.ts';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database.ts';
 import { waitUntil } from '../testing/async.ts';
+import { backendPid, holdsBack } from '../testing/lock-waits.ts';
 import { createSecretBox } from './secret-box.ts';
 import {
+  readConfidenceThreshold,
   readSettings,
   SETTINGS_CHANNEL,
   settingsOf,
@@ -121,6 +123,42 @@ describe('the settings store', () => {
     } finally {
       await subscription.unlisten();
     }
+  });
+
+  const withThreshold = (confidence_threshold: number) =>
+    syntheticSettings({ pipeline: { confidence_threshold } });
+
+  it('reads the saved confidence threshold, or the fallback while none was saved', async () => {
+    expect(await readConfidenceThreshold(database.db, 0.7)).toBe(0.7);
+    await writeSettings(deps(), { expectedVersion: 0, settings: withThreshold(0.4) });
+    expect(await readConfidenceThreshold(database.db, 0.7)).toBe(0.4);
+  });
+
+  it('holds a save back until the transaction that read the threshold ends', async () => {
+    await writeSettings(deps(), { expectedVersion: 0, settings: withThreshold(0.5) });
+    const saves: Promise<unknown>[] = [];
+    await database.db.transaction(async (tx) => {
+      expect(await readConfidenceThreshold(tx, 0.7)).toBe(0.5);
+      const reader = await backendPid(tx);
+      saves.push(writeSettings(deps(), { expectedVersion: 1, settings: withThreshold(0.4) }));
+      await waitUntil(() => holdsBack(database.db, reader));
+    });
+    expect(await Promise.all(saves)).toMatchObject([{ version: 2 }]);
+  });
+
+  it('reads the threshold of a save in progress once it commits', async () => {
+    await writeSettings(deps(), { expectedVersion: 0, settings: withThreshold(0.5) });
+    const reads: Promise<number>[] = [];
+    await database.db.transaction(async (tx) => {
+      await writeSettings(
+        { db: tx, secrets },
+        { expectedVersion: 1, settings: withThreshold(0.4) },
+      );
+      const saver = await backendPid(tx);
+      reads.push(readConfidenceThreshold(database.db, 0.7));
+      await waitUntil(() => holdsBack(database.db, saver));
+    });
+    expect(await Promise.all(reads)).toEqual([0.4]);
   });
 
   it('refuses a row it cannot read as settings, without quoting it', async () => {

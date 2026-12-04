@@ -59,6 +59,13 @@ describe('resettleFlaggedDocuments', () => {
     expect(events).toMatchObject([{ stage: 'indexing', outcome: 'succeeded', status: 'indexed' }]);
   });
 
+  it('settles by the threshold of the saved settings, not the one it was built with', async () => {
+    await harness.saveConfidenceThreshold(0.4);
+    const id = await flagged(0.5);
+    expect(await resettle(0.9)).toBe(1);
+    expect(await statusOf(id)).toBe('indexed');
+  });
+
   it('keeps the flags the threshold does not decide', async () => {
     const reextraction = await flagged(0.9, { error: DOCUMENT_JOB_FAILURE_CODES.reextraction });
     const untyped = await flagged(0.9, { provenance: typed('untyped') });

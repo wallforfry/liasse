@@ -5,12 +5,13 @@ import { documents, isLiveDocument } from '../db/schema/documents.ts';
 import { readPipelineProvenance } from '../domain/provenance.ts';
 import { defineJobKind } from '../jobs/kinds.ts';
 import { recordDocumentEvent } from '../processing-log/record.ts';
+import { readConfidenceThreshold } from '../settings/store.ts';
 import { settledStatus } from './confidence.ts';
 import type { PipelineDeps } from './deps.ts';
 
 /**
  * Settles again the documents flagged for review once the confidence threshold changed:
- * queued by the save that changes it, so it runs with the new threshold in force.
+ * queued by the save that changes it, under its new version.
  */
 export const resettleFlaggedJob = defineJobKind({
   name: 'resettle_flagged_documents',
@@ -52,9 +53,9 @@ const resettleBatch = (
       .orderBy(asc(documents.id))
       .limit(BATCH_SIZE)
       .for('no key update');
-    const settled = rows
-      .filter((row) => settlesNow(row, settings.confidenceThreshold))
-      .map(({ id }) => id);
+    // Read after the rows are held, in the order `settle` takes them, documents first.
+    const threshold = await readConfidenceThreshold(tx, settings.confidenceThreshold);
+    const settled = rows.filter((row) => settlesNow(row, threshold)).map(({ id }) => id);
     if (settled.length > 0) {
       await tx.update(documents).set({ status: 'indexed' }).where(inArray(documents.id, settled));
       for (const id of settled) {
@@ -73,7 +74,8 @@ const resettleBatch = (
 
 /**
  * Moves to `indexed` the documents in `needs_review` that the rule of settlement no longer
- * flags with the threshold in force, and answers how many. It never flags a document: a
+ * flags with the threshold stored in the settings, read in the transaction of each batch,
+ * and answers how many. It never flags a document: a
  * raised threshold leaves the documents a person or the pipeline settled as they are.
  */
 export const resettleFlaggedDocuments = async (
