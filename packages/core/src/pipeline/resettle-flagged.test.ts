@@ -84,6 +84,25 @@ describe('resettleFlaggedDocuments', () => {
     expect(await statusOf(id)).toBe('indexed');
   });
 
+  it('leaves alone the documents not in review, even those the threshold clears', async () => {
+    const statuses = ['classified', 'failed', 'indexed'] as const;
+    const ids = await Promise.all(
+      statuses.map(
+        async (status) =>
+          (
+            await insertSyntheticDocument(harness.db, {
+              status,
+              confidence: 0.9,
+              provenance: typed('existing'),
+            })
+          ).id,
+      ),
+    );
+    expect(await resettle(0.1)).toBe(0);
+    expect(await Promise.all(ids.map(statusOf))).toEqual(statuses);
+    expect(await harness.db.select().from(documentEvents)).toEqual([]);
+  });
+
   it('goes through a queue longer than one batch', async () => {
     const ids = await Promise.all(Array.from({ length: 105 }, () => flagged(0.5)));
     expect(await resettle(0.4)).toBe(105);
