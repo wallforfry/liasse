@@ -115,6 +115,17 @@ export {
 } from './registry.ts';
 export { idSchema } from './id.ts';
 export {
+  type JobList,
+  jobListSchema,
+  type JobRetry,
+  jobRetrySchema,
+  type JobView,
+  jobViewSchema,
+  type ListJobsOptions,
+  listJobsOptionsSchema,
+  type ListJobsRequest,
+} from './jobs.ts';
+export {
   type GetSubjectInput,
   getSubjectInputSchema,
   type GetSubjectOptions,

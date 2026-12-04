@@ -2,6 +2,7 @@ import {
   FileTextIcon,
   GitPullRequestArrowIcon,
   InboxIcon,
+  ListChecksIcon,
   KeyRoundIcon,
   LockKeyholeIcon,
   MailIcon,
@@ -26,6 +27,7 @@ export const SOURCES_PATH = '/sources';
 export const NEW_SOURCE_PATH = '/sources/new';
 export const editSourcePath = (id: string): string => `/sources/${encodeURIComponent(id)}/edit`;
 export const SETTINGS_PATH = '/account/settings';
+export const JOBS_PATH = '/jobs';
 
 export const NAVIGATION: readonly NavigationItem[] = [
   { label: 'Documents', path: '/documents', icon: FileTextIcon },
@@ -35,6 +37,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { label: 'Types', path: '/types', icon: ShapesIcon },
   { label: 'Graph', path: '/graph', icon: NetworkIcon },
   { label: 'Changes', path: CHANGES_PATH, icon: GitPullRequestArrowIcon },
+  { label: 'Jobs', path: JOBS_PATH, icon: ListChecksIcon },
 ];
 
 export const ACCOUNT_NAVIGATION: readonly NavigationItem[] = [

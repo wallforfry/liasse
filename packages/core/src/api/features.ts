@@ -8,6 +8,7 @@ import type {
   UpcomingOptions,
 } from '@liasse/contract';
 import type { JsonObject } from '../db/columns.ts';
+import type { JobExecutor } from '../jobs/enqueue.ts';
 import type { DeletedDocument } from '../ingest/delete-document.ts';
 import type { Transaction } from '../ingest/existing-document.ts';
 import { type ApiContext } from './context.ts';
@@ -43,6 +44,11 @@ export interface ApiFeatures extends KnowledgeFeatures {
    * Hindsight sync queues its forget there, so it commits with the tombstone.
    */
   readonly onDocumentDeleted?: (tx: Transaction, document: DeletedDocument) => Promise<void>;
+  /**
+   * Queues a Hindsight sync of the document with the caller's rows; bound only while the
+   * integration is enabled.
+   */
+  readonly queueHindsightSync?: (executor: JobExecutor, documentId: string) => Promise<void>;
 }
 
 const NOT_FOUND_CODE = 'document_not_found';

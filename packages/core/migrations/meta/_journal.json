@@ -176,6 +176,13 @@
       "when": 1795096962840,
       "tag": "0024_drop_type_quota_setting",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796338582640,
+      "tag": "0025_operator_job_listing",
+      "breakpoints": true
     }
   ]
 }
