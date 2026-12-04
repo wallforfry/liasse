@@ -4,7 +4,7 @@ import { type ApiContext, openDocumentFile } from '@liasse/core/api';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { BEARER_SCHEME, failures, operation, SIGNED_URL_SCHEME, valid } from '../describe.ts';
-import type { AppEnv } from '../env.ts';
+import type { AppEnv, AppRoutes } from '../env.ts';
 import { idParam } from '../query-params.ts';
 
 // Types a browser displays without running anything of the file. Everything else is
@@ -62,7 +62,7 @@ export interface FileRouteDeps {
   readonly fileAccess: MiddlewareHandler<AppEnv>;
 }
 
-export const fileRoutes = ({ files, fileAccess }: FileRouteDeps): Hono<AppEnv> =>
+export const fileRoutes = ({ files, fileAccess }: FileRouteDeps): AppRoutes =>
   new Hono<AppEnv>().get(
     '/documents/:id/file',
     operation({

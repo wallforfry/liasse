@@ -8,7 +8,7 @@ import { providerErrorCode } from './safe-text.ts';
 export const MODEL_LIST_TIMEOUT_MS = 15_000;
 // A provider that keeps answering another page is cut there, not followed for ever.
 export const MAX_MODEL_LIST_PAGES = 20;
-// eslint-disable-next-line no-control-regex -- control characters are what it refuses
+// oxlint-disable-next-line no-control-regex -- control characters are what it refuses
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
 export interface ModelListRequest {

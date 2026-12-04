@@ -18,7 +18,7 @@ import {
 } from '@liasse/core/api';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { failures, jsonResponse, operation, SESSION_SCHEME, valid } from '../describe.ts';
-import type { AppEnv } from '../env.ts';
+import type { AppEnv, AppRoutes } from '../env.ts';
 import { jsonBody } from '../guards.ts';
 import { idParam } from '../query-params.ts';
 
@@ -36,11 +36,7 @@ export interface SourceRouteDeps {
   readonly signedInToCheck: MiddlewareHandler<AppEnv>;
 }
 
-export const sourceRoutes = ({
-  sources,
-  signedIn,
-  signedInToCheck,
-}: SourceRouteDeps): Hono<AppEnv> =>
+export const sourceRoutes = ({ sources, signedIn, signedInToCheck }: SourceRouteDeps): AppRoutes =>
   new Hono<AppEnv>()
     .get(
       '/sources',

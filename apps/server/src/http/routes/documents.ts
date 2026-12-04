@@ -26,7 +26,7 @@ import {
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { failures, jsonResponse, operation, valid } from '../describe.ts';
-import type { AppEnv } from '../env.ts';
+import type { AppEnv, AppRoutes } from '../env.ts';
 import { jsonBody } from '../guards.ts';
 import { idParam, integerParam, listParam } from '../query-params.ts';
 import type { RouteDeps } from './deps.ts';
@@ -54,7 +54,7 @@ const documentQuery = z
   })
   .pipe(getDocumentOptionsSchema);
 
-export const documentRoutes = ({ authenticated }: RouteDeps): Hono<AppEnv> =>
+export const documentRoutes = ({ authenticated }: RouteDeps): AppRoutes =>
   new Hono<AppEnv>()
     .get(
       '/documents',
