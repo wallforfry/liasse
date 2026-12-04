@@ -33,6 +33,9 @@ export const useToggleSource = (source: Source) => {
 /** When the last run of a source finished, as `useRunSource` takes it. */
 export const lastRunEnd = (source: Source): string | null => source.last_run?.finished_at ?? null;
 
+/** How long a run asked for is followed: a run that fails before it records anything never ends. */
+export const RUN_FOLLOW_MILLISECONDS = 10 * 60 * 1000;
+
 const RUN_ANSWERS = {
   queued: 'A run is queued. This card shows what it did once it finishes.',
   due: 'A run was already waiting for a free worker. This card shows what it did once it finishes.',
@@ -40,8 +43,9 @@ const RUN_ANSWERS = {
 
 /**
  * Asks for a run now. The variable is `lastRunEnd` of the source when asked: the sources
- * are read again until a run ends after it, unless the source can no longer run, since
- * disabling it or refusing its credentials drops the queued run.
+ * are read again until a run ends after it, for `RUN_FOLLOW_MILLISECONDS` at most, unless
+ * the source can no longer run, since disabling it or refusing its credentials drops the
+ * queued run. A run already in progress when asked ends the reads too, before the one asked for.
  */
 export const useRunSource = (source: Source) => {
   const client = useClient();
@@ -61,7 +65,12 @@ export const useRunSource = (source: Source) => {
     run.variables === lastRunEnd(source) &&
     source.enabled &&
     !source.needs_attention;
-  useQuery({ ...sourcesQuery(client), enabled: awaited, refetchInterval: POLL_MILLISECONDS });
+  useQuery({
+    ...sourcesQuery(client),
+    enabled: awaited,
+    refetchInterval: () =>
+      Date.now() - run.submittedAt < RUN_FOLLOW_MILLISECONDS ? POLL_MILLISECONDS : false,
+  });
   return run;
 };
 
