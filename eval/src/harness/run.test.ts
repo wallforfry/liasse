@@ -65,6 +65,9 @@ describe('a deterministic run of the harness', () => {
     expect(new Set(report.ingestion.settled.map(({ confidence }) => confidence))).toEqual(
       new Set([0]),
     );
+    expect(new Set(report.ingestion.settled.map(({ status }) => status))).toEqual(
+      new Set(['needs_review']),
+    );
   });
 
   it('scores what the instance stored for every document as a system output', () => {
