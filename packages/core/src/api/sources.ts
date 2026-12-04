@@ -225,7 +225,14 @@ export const deleteSource = async (
   id: string,
 ): Promise<void> => {
   await db.transaction(async (tx) => {
-    await lockDriveGrant(tx);
+    // Read without a lock, which the kind of a source never needs: the lock of the grant
+    // comes before the row, as in a consent.
+    const [source] = await tx
+      .select({ kind: ingestionSources.kind })
+      .from(ingestionSources)
+      .where(eq(ingestionSources.id, id));
+    if (source === undefined) throw sourceNotFound();
+    if (source.kind === 'gdrive') await lockDriveGrant(tx);
     const [row] = await tx.delete(ingestionSources).where(eq(ingestionSources.id, id)).returning();
     if (row === undefined) throw sourceNotFound();
     await cancelPolls(tx, id);

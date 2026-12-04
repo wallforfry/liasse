@@ -3,7 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createDriveHarness, type DriveHarness } from '../sources/gdrive/gdrive.test-helper.ts';
 import { openSourceSecret } from '../sources/secret.ts';
-import { storedSource, TEST_SECRETS } from '../sources/sources.test-helper.ts';
+import { lockDriveGrant } from '../sources/forget.ts';
+import { addSource, storedSource, TEST_SECRETS } from '../sources/sources.test-helper.ts';
 import { createGate, waitUntil } from '../testing/async.ts';
 import { completeGoogleConsent, startGoogleConsent } from './google-consent.ts';
 import { createSource, deleteSource, type SourcesContext } from './sources.ts';
@@ -107,6 +108,34 @@ describe('the revocation of a Drive grant', () => {
     expect(await consent).toEqual({ outcome: 'connected', source_id: connecting });
     expect((await tokenOf(connecting)).state).toBe('set');
     expect(harness.google.revoked()).toEqual([deletedToken]);
+  });
+
+  it('deletes a mailbox without waiting for the lock of the Drive grant', async () => {
+    const mailbox = await addSource(db());
+    const holding = createGate();
+    const release = createGate();
+    const holder = db().transaction(async (tx) => {
+      await lockDriveGrant(tx);
+      holding.open();
+      await release.opened;
+    });
+    await holding.opened;
+
+    const stop = new AbortController();
+    const first = await Promise.race([
+      deleteSource(harness.context(), mailbox).then(() => 'deleted'),
+      waitUntil(async () => (await advisoryWaiters()) > 0, { signal: stop.signal }).then(
+        () => 'held back',
+      ),
+    ]);
+    stop.abort();
+    release.open();
+    await holder;
+
+    expect(first).toBe('deleted');
+    await expect(deleteSource(harness.context(), mailbox)).rejects.toMatchObject({
+      code: 'source_not_found',
+    });
   });
 
   it('revokes no token while another Drive source holds one, and the last one', async () => {
