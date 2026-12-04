@@ -18,7 +18,9 @@ const noWaitTimeout = defineRule({
       const name =
         callee.type === 'Identifier'
           ? callee.name
-          : callee.type === 'MemberExpression' && callee.property.type === 'Identifier'
+          : callee.type === 'MemberExpression' &&
+              (callee.property.type === 'Identifier' ||
+                callee.property.type === 'PrivateIdentifier')
             ? callee.property.name
             : undefined;
       if (name === undefined || !WAIT_CALL.test(name)) return;
