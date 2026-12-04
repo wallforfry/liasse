@@ -287,7 +287,44 @@ describe('a run of a source', () => {
     expect((await storedSource(db, id)).cursor).toEqual({ done: true });
   });
 
-  it('stores no cursor of a configuration saved over during the run, and reads the saved one', async () => {
+  it('stores no cursor of a configuration saved over during the run', async () => {
+    const db = harness.database.db;
+    const id = await addSource(db);
+    const between = createGate();
+    const release = createGate();
+    let sessions = 0;
+    const imap: SourceConnector<ImapSourceConfig> = {
+      connect: (config) => {
+        sessions += 1;
+        // The read with the saved configuration fails, so only the former one writes.
+        if (sessions > 1) return Promise.reject(new Error('The connection was reset'));
+        const mailbox = config.mailboxes[0] ?? '';
+        async function* changes(): AsyncGenerator<SourceChange> {
+          yield { cursor: { mailbox, step: 1 } };
+          between.open();
+          await release.opened;
+          yield { cursor: { mailbox, step: 2 } };
+        }
+        return Promise.resolve({ changes, close: () => Promise.resolve() });
+      },
+    };
+    const run = poll(id, { ...fakeConnectors([]), imap });
+    await between.opened;
+
+    await updateSource(sourcesContext(db), id, {
+      kind: 'imap',
+      config: { ...SYNTHETIC_IMAP_CONFIG, mailboxes: ['Archive'] },
+      secret: { action: 'keep' },
+    });
+    release.open();
+    await expect(run).rejects.toThrow('The connection was reset');
+
+    expect(sessions).toBe(2);
+    expect((await storedSource(db, id)).cursor).toEqual({ mailbox: 'INBOX', step: 1 });
+    expect(await lastRunOf(id)).toMatchObject({ error: { kind: 'transient' } });
+  });
+
+  it('reads the configuration saved during the run in the same run', async () => {
     const db = harness.database.db;
     const id = await addSource(db);
     const between = createGate();
