@@ -4,6 +4,7 @@ import { documents } from '../db/schema/documents.ts';
 import { readPipelineProvenance } from '../domain/provenance.ts';
 import { enqueue } from '../jobs/enqueue.ts';
 import { recordDocumentEvent } from '../processing-log/record.ts';
+import { readConfidenceThreshold } from '../settings/store.ts';
 import { detectLinksJob } from '../knowledge/jobs.ts';
 import { DocumentNotFoundError } from '../search/indexing.ts';
 import { indexerOf } from './bindings.ts';
@@ -31,7 +32,7 @@ const settle = (
     const status = settledStatus(
       current.confidence,
       readPipelineProvenance(current.provenance).type,
-      settings.confidenceThreshold,
+      await readConfidenceThreshold(tx, settings.confidenceThreshold),
     );
     await tx.update(documents).set({ status, error: null }).where(eq(documents.id, documentId));
     await recordDocumentEvent(tx, documentId, { stage: 'indexing', outcome: 'succeeded', status });

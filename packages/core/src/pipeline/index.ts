@@ -28,6 +28,7 @@ export { MAX_QUOTE_LENGTH } from './extract/extraction-schema.ts';
 export { MIN_QUOTE_LENGTH, normalizeForQuote } from './extract/quotes.ts';
 export { failAbandonedDocuments } from './abandoned.ts';
 export { createPipelineHandlers } from './handlers.ts';
+export { resettleFlaggedDocuments, resettleFlaggedJob } from './resettle-flagged.ts';
 export { reclassifyDocumentJob, reextractDocumentJob, reindexDocumentJob } from './jobs.ts';
 export { processDocument, reextractDocument, reindexDocument } from './process-document.ts';
 export { reclassifyDocument } from './reclassify-document.ts';

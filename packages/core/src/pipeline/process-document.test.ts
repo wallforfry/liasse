@@ -580,6 +580,14 @@ describe('processDocument', () => {
     expect(await harness.document(id)).toMatchObject({ status: 'indexed' });
   });
 
+  it('settles by the threshold of the saved settings, not the one it was built with', async () => {
+    await harness.saveConfidenceThreshold(0.6);
+    const id = await harness.ingest('stored threshold');
+    const output = { core: { reference: at('SYN-2026-001', 'Invoice SYN-2026-001', 1, 0.65) } };
+    await processDocument(depsFor(output), id, live());
+    expect(await harness.document(id)).toMatchObject({ status: 'indexed' });
+  });
+
   it('gives a document with no core value a confidence of 0', async () => {
     const id = await harness.ingest('nothing extracted');
     await processDocument(depsFor({ core: {}, fields: {}, extra: {} }), id, live());

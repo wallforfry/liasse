@@ -30,6 +30,7 @@ export {
 } from './resolve.ts';
 export { createSecretBox, type SecretBox, SettingsSecretError } from './secret-box.ts';
 export {
+  readConfidenceThreshold,
   readSettings,
   type SettingsExecutor,
   SETTINGS_CHANNEL,

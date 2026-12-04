@@ -18,6 +18,7 @@ import { DocumentProcessingError, documentErrorCode, isPermanentFailure } from '
 import { reclassifyDocumentJob, reextractDocumentJob, reindexDocumentJob } from './jobs.ts';
 import { processDocument, reextractDocument, reindexDocument } from './process-document.ts';
 import { reclassifyDocument } from './reclassify-document.ts';
+import { resettleFlaggedDocuments, resettleFlaggedJob } from './resettle-flagged.ts';
 
 // The class of an error says which defect an `internal_error` is; its message stays out,
 // since it may quote the document.
@@ -169,4 +170,7 @@ export const createPipelineHandlers = (deps: PipelineDeps): readonly RegisteredH
     reindexDocumentJob,
     loggingFailures(deps, reindexing, ({ payload }) => reindexDocument(deps, payload.documentId)),
   ),
+  handle(resettleFlaggedJob, async () => {
+    await resettleFlaggedDocuments(deps);
+  }),
 ];

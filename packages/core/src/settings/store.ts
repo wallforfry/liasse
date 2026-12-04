@@ -133,6 +133,27 @@ export const storedSettingsVersion = async (db: SettingsExecutor): Promise<numbe
   return row?.version ?? 0;
 };
 
+/**
+ * The `confidence_threshold` of the saved settings, or `fallback` while none were saved. The
+ * document is parsed as `readSettings` parses it, so a row it refuses is refused here too.
+ * The row is read `FOR SHARE`, which a save's update waits for and which waits for a save
+ * in progress: called in the transaction of a settlement, the threshold it reads is the
+ * one in force when that transaction commits.
+ */
+export const readConfidenceThreshold = async (
+  db: SettingsExecutor,
+  fallback: number,
+): Promise<number> => {
+  const [row] = await db
+    .select({ document: settingsTable.document })
+    .from(settingsTable)
+    .for('share');
+  if (row === undefined) return fallback;
+  const document = settingsDraftSchema.safeParse(row.document);
+  if (!document.success) throw new StoredSettingsError(INVALID_ROW);
+  return document.data.pipeline.confidence_threshold;
+};
+
 export interface SettingsWrite {
   /** The version the settings were read at, 0 for none. */
   readonly expectedVersion: number;
