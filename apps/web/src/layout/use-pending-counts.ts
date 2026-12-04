@@ -31,12 +31,16 @@ export const usePendingCounts = (): Readonly<Record<string, string | undefined>>
     select: ({ total }) => shownCount(total, false),
     refetchInterval: REFRESH_MILLISECONDS,
   });
-  // The changes screen lists them with the same key: one request serves both.
+  // The changes screen lists them with the same key: one request serves both. A server
+  // without consolidation answers 501 to every read, so an error ends the polling.
   const changes = useQuery({
     queryKey: ['changes'],
     queryFn: async () => client.listChanges(),
     select: ({ changes: pending, truncated }) => shownCount(pending.length, truncated),
-    refetchInterval: REFRESH_MILLISECONDS,
+    refetchInterval: ({ state }) => (state.status === 'error' ? false : REFRESH_MILLISECONDS),
   });
-  return { [REVIEW_PATH]: reviews.data, [CHANGES_PATH]: changes.data };
+  return {
+    [REVIEW_PATH]: reviews.data,
+    [CHANGES_PATH]: changes.isError ? undefined : changes.data,
+  };
 };

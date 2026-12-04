@@ -2,7 +2,13 @@ import { screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { FLAGGED_DOCUMENT } from '../pages/document/flagged-document.fixture.ts';
-import { fakeServer, json, type Request, renderApp } from '../test/render.test-helper.tsx';
+import {
+  errorBody,
+  fakeServer,
+  json,
+  type Request,
+  renderApp,
+} from '../test/render.test-helper.tsx';
 import { REFRESH_MILLISECONDS } from './use-pending-counts.ts';
 
 const change = (index: number) => ({
@@ -21,13 +27,26 @@ interface Waiting {
   readonly reviews: number;
   readonly changes: number;
   readonly truncated?: boolean;
+  /** The read of the changes from which their list answers 501, the first being 1. */
+  readonly changesUnavailableFrom?: number;
 }
 
-const library = ({ reviews, changes, truncated = false }: Waiting) =>
-  fakeServer((request) => {
+const changeReads = (requests: readonly Request[]): number =>
+  requests.filter(({ path }) => path === '/changes').length;
+
+const library = ({
+  reviews,
+  changes,
+  truncated = false,
+  changesUnavailableFrom = Number.POSITIVE_INFINITY,
+}: Waiting) => {
+  const server = fakeServer((request) => {
     if (request.path.startsWith(`/documents/${FLAGGED_DOCUMENT.id}`)) return json(FLAGGED_DOCUMENT);
     if (request.path.startsWith('/types')) return json({ types: [] });
     if (request.path === '/changes') {
+      if (changeReads(server.requests) >= changesUnavailableFrom) {
+        return errorBody(501, 'not_implemented', 'Consolidation is not available.');
+      }
       return json({
         changes: Array.from({ length: changes }, (_, index) => change(index)),
         truncated,
@@ -38,6 +57,8 @@ const library = ({ reviews, changes, truncated = false }: Waiting) =>
     const total = query.get('status') === 'needs_review' ? reviews : 0;
     return json({ documents: [], total, has_more: false });
   });
+  return server;
+};
 
 const isReviewCount = ({ method, path }: Request): boolean => {
   if (method !== 'GET' || !path.startsWith('/documents?')) return false;
@@ -125,5 +146,25 @@ describe('the sidebar', () => {
     await user.click(screen.getByRole('button', { name: 'Toggle the sidebar' }));
     await user.hover(review);
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Review (4)');
+  });
+
+  it('stops counting the changes once their list answers an error, and shows no count', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const server = library({ reviews: 2, changes: 1, changesUnavailableFrom: 2 });
+      renderApp('/documents', server.fetch);
+      expect(await screen.findByRole('link', { name: 'Changes (1)' })).toBeInTheDocument();
+      await vi.advanceTimersByTimeAsync(REFRESH_MILLISECONDS);
+      expect(await screen.findByRole('link', { name: 'Changes' })).toBeInTheDocument();
+      const reads = changeReads(server.requests);
+      const counted = reviewCounts(server.requests);
+      await vi.advanceTimersByTimeAsync(REFRESH_MILLISECONDS);
+      await waitFor(() => {
+        expect(reviewCounts(server.requests)).toBeGreaterThan(counted);
+      });
+      expect(changeReads(server.requests)).toBe(reads);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
