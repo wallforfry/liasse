@@ -1,9 +1,7 @@
 import type { Settings } from '@liasse/contract';
-import { type Database, documents } from '@liasse/core/db';
 import type { TextModel } from '@liasse/core/models';
 import type { ResolvedSettings } from '@liasse/core/settings';
 import type { RuntimeOptions } from '@liasse/server/runtime';
-import { inArray } from 'drizzle-orm';
 import { loadCorpus, loadQuestions } from '../corpus.ts';
 import type { Corpus, QuestionSet } from '../schema/index.ts';
 import {
@@ -20,7 +18,8 @@ import { type CorpusIds, ingestCorpus } from './ingest.ts';
 import { cleanUpOnInterrupt } from './interrupt.ts';
 import { type Env, type Instance, startInstance } from './instance.ts';
 import { openMcpSession } from './mcp-session.ts';
-import { type IngestionSummary, modelsOf, type QuestionResult, type RunReport } from './report.ts';
+import { summarizeIngestion } from './ingestion-summary.ts';
+import { modelsOf, type QuestionResult, type RunReport } from './report.ts';
 import { readSystemOutput } from './system-output.ts';
 
 export interface RunOptions {
@@ -34,38 +33,6 @@ export interface RunOptions {
   readonly agentModel: (ids: CorpusIds, settings: ResolvedSettings) => TextModel;
   readonly logger?: RuntimeOptions['logger'];
 }
-
-const UNFINISHED = ['failed', 'needs_review'] as const;
-
-const summarizeIngestion = async (
-  db: Database,
-  corpus: Corpus,
-  ids: CorpusIds,
-): Promise<IngestionSummary> => {
-  const placed = corpus.documents.flatMap(({ id }) => {
-    const liasseId = ids.liasseOf(id);
-    return liasseId === undefined ? [] : [{ id, liasseId }];
-  });
-  const rows = await db
-    .select({ id: documents.id, status: documents.status })
-    .from(documents)
-    .where(
-      inArray(
-        documents.id,
-        placed.map(({ liasseId }) => liasseId),
-      ),
-    );
-  const statusOf = new Map(rows.map(({ id, status }) => [id, status]));
-  return {
-    not_found: corpus.documents
-      .filter(({ id }) => ids.liasseOf(id) === undefined)
-      .map(({ id }) => id),
-    unfinished: placed.flatMap(({ id, liasseId }) => {
-      const status = statusOf.get(liasseId) ?? 'missing';
-      return UNFINISHED.some((unfinished) => unfinished === status) ? [{ id, status }] : [];
-    }),
-  };
-};
 
 const scoreDocuments = async (
   instance: Instance,

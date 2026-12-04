@@ -24,8 +24,18 @@ export interface QuestionResult extends AnswerScore {
 export interface IngestionSummary {
   /** Documents of the corpus the instance holds nothing for. */
   readonly not_found: readonly string[];
-  /** Documents the pipeline left failed or waiting for a review. */
+  /** Documents the pipeline left failed or waiting for a review, or ingested without a row. */
   readonly unfinished: readonly { readonly id: string; readonly status: string }[];
+  /**
+   * Every document of the corpus the instance holds a row for, with its status and the
+   * confidence it was settled with (null while an extraction is owed): what a confidence
+   * threshold is measured on, next to the results of the documents.
+   */
+  readonly settled: readonly {
+    readonly id: string;
+    readonly status: string;
+    readonly confidence: number | null;
+  }[];
 }
 
 /** Everything one run measured: what two runs are compared on. */
