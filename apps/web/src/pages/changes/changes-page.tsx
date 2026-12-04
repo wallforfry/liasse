@@ -1,6 +1,6 @@
-import { LiasseApiError } from '@liasse/sdk';
 import { useQuery } from '@tanstack/react-query';
 import { InfoIcon } from 'lucide-react';
+import { isNotImplemented } from '../../api/errors.ts';
 import { useClient } from '../../api/session.ts';
 import { ErrorAlert } from '../../components/error-alert.tsx';
 import { PageHeader } from '../../components/page-header.tsx';
@@ -10,10 +10,6 @@ import { ChangeCard } from './change-card.tsx';
 import { ConsolidationStatus } from './consolidation-status.tsx';
 import { RunConsolidation } from './run-consolidation.tsx';
 import { useConsolidationRuns } from './use-consolidation-runs.ts';
-
-// What the API answers while consolidation is not part of the build.
-const isNotImplemented = (error: unknown): error is LiasseApiError =>
-  error instanceof LiasseApiError && error.status === 501;
 
 export const ChangesPage = () => {
   const client = useClient();

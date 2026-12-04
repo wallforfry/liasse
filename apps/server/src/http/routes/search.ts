@@ -8,14 +8,14 @@ import { queryDocuments, searchDocuments } from '@liasse/core/api';
 import { Hono } from 'hono';
 import { resolver } from 'hono-openapi';
 import { failures, jsonResponse, operation, valid } from '../describe.ts';
-import type { AppEnv } from '../env.ts';
+import type { AppEnv, AppRoutes } from '../env.ts';
 import { failure, HttpFailure } from '../errors.ts';
 import { jsonBody } from '../guards.ts';
 import type { RouteDeps } from './deps.ts';
 
 const TAG = 'Search';
 
-export const searchRoutes = ({ authenticated }: RouteDeps): Hono<AppEnv> =>
+export const searchRoutes = ({ authenticated }: RouteDeps): AppRoutes =>
   new Hono<AppEnv>()
     .post(
       '/search',

@@ -82,9 +82,11 @@ export const createDriveConnector = (
   },
   openFile: (_config, refreshToken, { externalId, checksum }, signal) =>
     asCredentials(async () => {
-      const metadataSignal = signal ?? AbortSignal.timeout(60_000);
-      const api = await driveOf(deps, refreshToken, metadataSignal);
-      const file = await api.file(externalId, metadataSignal);
+      // Only the reader stops the read: each request to Google is bounded by its client,
+      // and its time out is told as `SourceUnavailableError`, an abort of the reader not.
+      const reader = signal ?? new AbortController().signal;
+      const api = await driveOf(deps, refreshToken, reader);
+      const file = await api.file(externalId, reader);
       if (file === undefined || file.trashed === true || file.mimeType === FOLDER_TYPE) {
         throw new SourceFileUnavailableError('Drive no longer holds this file.');
       }

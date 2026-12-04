@@ -28,7 +28,7 @@ const FAILURES: Readonly<Record<number, string>> = {
   415: 'The body has an unsupported media type or format.',
   429: 'Too many attempts from this client address; retry after `Retry-After` seconds.',
   501: 'This server does not provide the feature yet.',
-  503: 'The database could not answer.',
+  503: 'A service the request needs (the database, a model, Google) failed or did not answer.',
   504: 'The request or the query took too long.',
 };
 

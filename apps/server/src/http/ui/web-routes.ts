@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { CSP_NONCE_META_PROPERTY, PUBLIC_URL_META_PROPERTY } from '@liasse/contract';
 import { Hono } from 'hono';
-import type { AppEnv } from '../env.ts';
+import type { AppEnv, AppRoutes } from '../env.ts';
 import { failure, respondWith } from '../errors.ts';
 import type { WebAssets } from './web-assets.ts';
 
@@ -53,7 +53,7 @@ const MISSING_ASSET = failure('not_found', 'No such file.');
  * The built single-page application under `/ui`: its files as they are, and `index.html`
  * for any other path, which the router of the application reads.
  */
-export const webRoutes = (assets: WebAssets, publicUrl: string): Hono<AppEnv> =>
+export const webRoutes = (assets: WebAssets, publicUrl: string): AppRoutes =>
   new Hono<AppEnv>().get('/*', (context) => {
     const path = context.req.path.slice(UI_ROOT.length).replace(/^\/+/, '');
     const file = assets.files.get(path);

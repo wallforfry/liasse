@@ -1,5 +1,6 @@
 import type { ApiContext } from '@liasse/core/api';
 import type { Context } from 'hono';
+import type { HonoBase } from 'hono/hono-base';
 
 export interface AppEnv {
   readonly Variables: {
@@ -12,3 +13,9 @@ export interface AppEnv {
 }
 
 export type AppContext = Context<AppEnv>;
+
+/**
+ * A group of routes, as a chain of route definitions returns it: Hono types each chained call
+ * as its base class, not as the `Hono` its constructor made.
+ */
+export type AppRoutes = HonoBase<AppEnv>;
