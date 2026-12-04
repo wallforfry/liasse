@@ -134,10 +134,15 @@ describe('the settings store', () => {
     expect(await readConfidenceThreshold(database.db, 0.7)).toBe(0.4);
   });
 
+  const storedWithThreshold = (confidence_threshold: unknown) => {
+    const settings = syntheticSettings();
+    return { ...settings, pipeline: { ...settings.pipeline, confidence_threshold } };
+  };
+
   it('refuses a stored threshold it cannot read, as it refuses the settings', async () => {
     await database.db
       .insert(settingsTable)
-      .values({ version: 1, document: { pipeline: { confidence_threshold: 'high' } } });
+      .values({ version: 1, document: storedWithThreshold('high') });
     await expect(readConfidenceThreshold(database.db, 0.7)).rejects.toBeInstanceOf(
       StoredSettingsError,
     );
@@ -146,7 +151,7 @@ describe('the settings store', () => {
   it('refuses a stored null threshold rather than falling back', async () => {
     await database.db
       .insert(settingsTable)
-      .values({ version: 1, document: { pipeline: { confidence_threshold: null } } });
+      .values({ version: 1, document: storedWithThreshold(null) });
     await expect(readSettings(deps())).rejects.toBeInstanceOf(StoredSettingsError);
     await expect(readConfidenceThreshold(database.db, 0.7)).rejects.toBeInstanceOf(
       StoredSettingsError,
