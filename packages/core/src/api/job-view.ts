@@ -2,6 +2,7 @@ import type { JobView } from '@liasse/contract';
 import { type JobStatus, type ListedJobStatus, LISTED_JOB_STATUSES } from '@liasse/contract/domain';
 import { z } from 'zod';
 import { consolidateJob } from '../consolidation/schedule.ts';
+import { processDocumentJob } from '../ingest/process-document-job.ts';
 import type { JobRow } from '../jobs/rows.ts';
 import { sourcePollJob } from '../sources/schedule.ts';
 import { retryOf } from './job-retries.ts';
@@ -57,6 +58,7 @@ export const jobViewOf = (row: JobRow): JobView | undefined => {
     document_id: refs.documentId ?? null,
     source_id: refs.sourceId ?? null,
     cancellable: isCancellable(row),
+    cancel_fails_document: isCancellable(row) && row.kind === processDocumentJob.name,
     retryable: isRetryable(row),
   };
 };

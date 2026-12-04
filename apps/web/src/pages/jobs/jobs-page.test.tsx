@@ -23,6 +23,7 @@ const FAILED: JobView = {
   document_id: 'doc_synthetic',
   source_id: null,
   cancellable: false,
+  cancel_fails_document: false,
   retryable: true,
 };
 
@@ -34,6 +35,7 @@ const QUEUED: JobView = {
   attempts: 0,
   last_error: null,
   cancellable: true,
+  cancel_fails_document: true,
   retryable: false,
 };
 
@@ -45,6 +47,7 @@ const RUNNING: JobView = {
   document_id: null,
   source_id: 'src_synthetic',
   cancellable: false,
+  cancel_fails_document: false,
 };
 
 const isListing = (request: { method: string; path: string }): boolean =>
@@ -154,6 +157,24 @@ describe('the jobs page', () => {
     expect(await screen.findByText('No job is queued, running or failed.')).toBeInTheDocument();
   });
 
+  it('cancels at once a job whose cancellation fails no document', async () => {
+    const consolidation: JobView = {
+      ...QUEUED,
+      id: 'job_consolidate',
+      kind: 'consolidate',
+      document_id: null,
+      cancel_fails_document: false,
+    };
+    const server = fakeServer(actions, listing([consolidation]));
+    renderApp('/jobs', server.fetch);
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: 'Cancel consolidate job_consolidate' }));
+    expect(await screen.findByText('The job was cancelled.')).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(sent(server.requests, 'POST')).toEqual(['/jobs/job_consolidate/cancel']);
+  });
+
   it('reads the jobs again while one is queued or running, and stops once none is', async () => {
     // The page reads the jobs again on a timer: the clock is moved, not waited for.
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -168,17 +189,6 @@ describe('the jobs page', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it('cancels a job of another kind at once', async () => {
-    const server = fakeServer(actions, listing([{ ...QUEUED, kind: 'detect_links' }]));
-    renderApp('/jobs', server.fetch);
-    await userEvent
-      .setup()
-      .click(await screen.findByRole('button', { name: 'Cancel detect_links job_queued' }));
-    await waitFor(() => {
-      expect(sent(server.requests, 'POST')).toEqual(['/jobs/job_queued/cancel']);
-    });
   });
 
   it('retries and dismisses a failed job, then lists again', async () => {

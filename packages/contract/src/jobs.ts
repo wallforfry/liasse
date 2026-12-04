@@ -29,6 +29,12 @@ export const jobViewSchema = z.strictObject({
       'Whether `POST /jobs/:id/cancel` accepts it: a queued job, except a run of a source ' +
         'and the nightly consolidation, which keep a schedule.',
     ),
+  cancel_fails_document: z
+    .boolean()
+    .describe(
+      'Whether cancelling it marks its document failed, with the error ' +
+        '`processing_cancelled`: the processing of a document, unless another one is pending.',
+    ),
   retryable: z
     .boolean()
     .describe(

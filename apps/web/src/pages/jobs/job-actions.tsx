@@ -14,9 +14,6 @@ import {
 import { Button } from '../../components/ui/button.tsx';
 import { useCancelJob, useDismissJob, useRetryJob } from './use-job-actions.ts';
 
-// The kind whose cancellation fails the document it processes.
-const PROCESSING = 'process_document';
-
 const CancelJob = ({ job }: { readonly job: JobView }) => {
   const cancel = useCancelJob(job);
   const cancelNow = () => {
@@ -28,13 +25,13 @@ const CancelJob = ({ job }: { readonly job: JobView }) => {
       size="sm"
       disabled={cancel.isPending}
       aria-label={`Cancel ${job.kind} ${job.id}`}
-      onClick={job.kind === PROCESSING ? undefined : cancelNow}
+      onClick={job.cancel_fails_document ? undefined : cancelNow}
     >
       <BanIcon />
       Cancel
     </Button>
   );
-  if (job.kind !== PROCESSING) return button;
+  if (!job.cancel_fails_document) return button;
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>{button}</AlertDialogTrigger>

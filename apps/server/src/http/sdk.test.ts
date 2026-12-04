@@ -318,7 +318,12 @@ describe('the TypeScript SDK', () => {
     });
     const { jobs: queued } = await client.listJobs({ status: 'queued', kind: 'process_document' });
     const processing = queued.find(({ document_id: documentId }) => documentId === id);
-    expect(processing).toMatchObject({ status: 'queued', cancellable: true, retryable: false });
+    expect(processing).toMatchObject({
+      status: 'queued',
+      cancellable: true,
+      cancel_fails_document: true,
+      retryable: false,
+    });
     await client.cancelJob(processing?.id ?? '');
     expect(await client.getDocument(id)).toMatchObject({
       status: 'failed',

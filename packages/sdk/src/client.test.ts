@@ -201,6 +201,7 @@ describe('createLiasseClient', () => {
       document_id: 'doc_01',
       source_id: null,
       cancellable: false,
+      cancel_fails_document: false,
       retryable: true,
     };
     const server = answering((url, method) => {

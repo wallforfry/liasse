@@ -103,6 +103,7 @@ describe('the job queue of the operator', () => {
             document_id: documentId,
             source_id: null,
             cancellable: false,
+            cancel_fails_document: false,
             retryable: true,
           },
           expect.objectContaining({
@@ -118,6 +119,7 @@ describe('the job queue of the operator', () => {
             status: 'queued',
             document_id: documentId,
             cancellable: true,
+            cancel_fails_document: true,
             retryable: false,
           }),
         ],
@@ -136,17 +138,20 @@ describe('the job queue of the operator', () => {
       await addJob({ kind: 'consolidate', payload: { trigger: 'nightly' } });
       await addJob({ kind: 'consolidate', payload: { trigger: 'batch' } });
       await addJob({ kind: 'synthetic_unknown', payload: {}, status: 'failed' });
-      const flags = (await listJobs(database, {})).jobs.map(({ kind, cancellable, retryable }) => ({
-        kind,
-        cancellable,
-        retryable,
-      }));
+      const flags = (await listJobs(database, {})).jobs.map(
+        ({ kind, cancellable, cancel_fails_document: failsDocument, retryable }) => ({
+          kind,
+          cancellable,
+          failsDocument,
+          retryable,
+        }),
+      );
       expect(flags).toEqual(
         expect.arrayContaining([
-          { kind: 'source_poll', cancellable: false, retryable: false },
-          { kind: 'consolidate', cancellable: false, retryable: false },
-          { kind: 'consolidate', cancellable: true, retryable: false },
-          { kind: 'synthetic_unknown', cancellable: false, retryable: false },
+          { kind: 'source_poll', cancellable: false, failsDocument: false, retryable: false },
+          { kind: 'consolidate', cancellable: false, failsDocument: false, retryable: false },
+          { kind: 'consolidate', cancellable: true, failsDocument: false, retryable: false },
+          { kind: 'synthetic_unknown', cancellable: false, failsDocument: false, retryable: false },
         ]),
       );
     });
