@@ -1,6 +1,9 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { fakeServer, json, renderApp } from '../test/render.test-helper.tsx';
+import { screen, waitFor } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { FLAGGED_DOCUMENT } from '../pages/document/flagged-document.fixture.ts';
+import { fakeServer, json, type Request, renderApp } from '../test/render.test-helper.tsx';
+import { REFRESH_MILLISECONDS } from './use-pending-counts.ts';
 
 const change = (index: number) => ({
   id: `chg_01KCHANGE000000000000000${String(index)}`,
@@ -22,6 +25,7 @@ interface Waiting {
 
 const library = ({ reviews, changes, truncated = false }: Waiting) =>
   fakeServer((request) => {
+    if (request.path.startsWith(`/documents/${FLAGGED_DOCUMENT.id}`)) return json(FLAGGED_DOCUMENT);
     if (request.path.startsWith('/types')) return json({ types: [] });
     if (request.path === '/changes') {
       return json({
@@ -34,6 +38,15 @@ const library = ({ reviews, changes, truncated = false }: Waiting) =>
     const total = query.get('status') === 'needs_review' ? reviews : 0;
     return json({ documents: [], total, has_more: false });
   });
+
+const isReviewCount = ({ method, path }: Request): boolean => {
+  if (method !== 'GET' || !path.startsWith('/documents?')) return false;
+  const query = new URLSearchParams(path.split('?')[1]);
+  return query.get('status') === 'needs_review' && query.get('limit') === '1';
+};
+
+const reviewCounts = (requests: readonly Request[]): number =>
+  requests.filter(isReviewCount).length;
 
 describe('the sidebar', () => {
   it('counts the documents to review and the pending changes beside their screens', async () => {
@@ -62,5 +75,55 @@ describe('the sidebar', () => {
     expect(await screen.findByRole('link', { name: 'Changes (1)' })).toBeInTheDocument();
     expect(server.requests.some(({ path }) => path.includes('status=needs_review'))).toBe(true);
     expect(screen.getByRole('link', { name: 'Review' })).toBeInTheDocument();
+  });
+
+  it('counts the review queue as it lists by default, private documents left out', async () => {
+    const server = library({ reviews: 3, changes: 0 });
+    renderApp('/documents', server.fetch);
+    expect(await screen.findByRole('link', { name: 'Review (3)' })).toBeInTheDocument();
+    const counted = server.requests.filter(isReviewCount);
+    expect(counted.length).toBeGreaterThan(0);
+    counted.forEach(({ path }) => {
+      expect(new URLSearchParams(path.split('?')[1]).get('private')).toBe('exclude');
+    });
+  });
+
+  it('counts the review queue again once a review is submitted', async () => {
+    const server = library({ reviews: 1, changes: 0 });
+    renderApp(`/documents/${FLAGGED_DOCUMENT.id}`, server.fetch);
+    const user = userEvent.setup();
+    expect(await screen.findByRole('link', { name: 'Review (1)' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Submit review' }));
+    await waitFor(() => {
+      const submitted = server.requests.findIndex(({ method }) => method === 'PATCH');
+      expect(submitted).toBeGreaterThan(-1);
+      expect(reviewCounts(server.requests.slice(submitted))).toBeGreaterThan(0);
+    });
+  });
+
+  it('counts again every 30 seconds', async () => {
+    // The counts are read again on a timer: the clock is moved, not waited for.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const server = library({ reviews: 2, changes: 0 });
+      renderApp('/documents', server.fetch);
+      expect(await screen.findByRole('link', { name: 'Review (2)' })).toBeInTheDocument();
+      const first = reviewCounts(server.requests);
+      await vi.advanceTimersByTimeAsync(REFRESH_MILLISECONDS);
+      await waitFor(() => {
+        expect(reviewCounts(server.requests)).toBeGreaterThan(first);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives the count in the tooltip of a collapsed sidebar', async () => {
+    renderApp('/documents', library({ reviews: 4, changes: 0 }).fetch);
+    const user = userEvent.setup();
+    const review = await screen.findByRole('link', { name: 'Review (4)' });
+    await user.click(screen.getByRole('button', { name: 'Toggle the sidebar' }));
+    await user.hover(review);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Review (4)');
   });
 });

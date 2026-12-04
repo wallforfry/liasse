@@ -12,7 +12,7 @@ const REVIEW_COUNT_OPTIONS = {
 
 // Documents reach the queue, and changes the registry, from uploads, sources and jobs
 // this screen does not follow.
-const REFRESH_MILLISECONDS = 30_000;
+export const REFRESH_MILLISECONDS = 30_000;
 
 const shownCount = (count: number, more: boolean): string | undefined =>
   count === 0 ? undefined : `${String(count)}${more ? '+' : ''}`;
