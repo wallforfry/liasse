@@ -78,6 +78,7 @@ describe('summarizeIngestion', () => {
     expect(summary.unfinished).toEqual([
       { id: review, status: 'needs_review' },
       { id: owed, status: 'failed' },
+      { id: absent, status: 'missing' },
     ]);
     expect(summary.not_found).toEqual([unplaced]);
   });

@@ -35,8 +35,8 @@ export const summarizeIngestion = async (
       .filter(({ id }) => ids.liasseOf(id) === undefined)
       .map(({ id }) => id),
     unfinished: states.flatMap(({ id, row }) => {
-      const status = row?.status ?? 'missing';
-      return isUnfinished(status) ? [{ id, status }] : [];
+      if (row === undefined) return [{ id, status: 'missing' }];
+      return isUnfinished(row.status) ? [{ id, status: row.status }] : [];
     }),
     settled: states.flatMap(({ id, row }) =>
       row === undefined ? [] : [{ id, status: row.status, confidence: row.confidence }],
