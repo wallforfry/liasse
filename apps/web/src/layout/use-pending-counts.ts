@@ -1,5 +1,6 @@
 import type { ListDocumentsOptions } from '@liasse/contract';
 import { useQuery } from '@tanstack/react-query';
+import { isNotImplemented } from '../api/errors.ts';
 import { useClient } from '../api/session.ts';
 import { CHANGES_PATH, REVIEW_PATH } from './navigation.ts';
 
@@ -32,12 +33,13 @@ export const usePendingCounts = (): Readonly<Record<string, string | undefined>>
     refetchInterval: REFRESH_MILLISECONDS,
   });
   // The changes screen lists them with the same key: one request serves both. A server
-  // without consolidation answers 501 to every read, so an error ends the polling.
+  // without consolidation answers `not_implemented` to every read, which ends the polling;
+  // any other error is read again on the timer.
   const changes = useQuery({
     queryKey: ['changes'],
     queryFn: async () => client.listChanges(),
     select: ({ changes: pending, truncated }) => shownCount(pending.length, truncated),
-    refetchInterval: ({ state }) => (state.status === 'error' ? false : REFRESH_MILLISECONDS),
+    refetchInterval: ({ state }) => (isNotImplemented(state.error) ? false : REFRESH_MILLISECONDS),
   });
   return {
     [REVIEW_PATH]: reviews.data,

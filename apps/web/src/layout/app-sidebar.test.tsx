@@ -29,6 +29,8 @@ interface Waiting {
   readonly truncated?: boolean;
   /** The read of the changes from which their list answers 501, the first being 1. */
   readonly changesUnavailableFrom?: number;
+  /** The one read of the changes that answers a 500, the first being 1. */
+  readonly changesFailingAt?: number;
 }
 
 const changeReads = (requests: readonly Request[]): number =>
@@ -39,6 +41,7 @@ const library = ({
   changes,
   truncated = false,
   changesUnavailableFrom = Number.POSITIVE_INFINITY,
+  changesFailingAt,
 }: Waiting) => {
   const server = fakeServer((request) => {
     if (request.path.startsWith(`/documents/${FLAGGED_DOCUMENT.id}`)) return json(FLAGGED_DOCUMENT);
@@ -46,6 +49,9 @@ const library = ({
     if (request.path === '/changes') {
       if (changeReads(server.requests) >= changesUnavailableFrom) {
         return errorBody(501, 'not_implemented', 'Consolidation is not available.');
+      }
+      if (changeReads(server.requests) === changesFailingAt) {
+        return errorBody(500, 'internal_error', 'Something failed.');
       }
       return json({
         changes: Array.from({ length: changes }, (_, index) => change(index)),
@@ -148,7 +154,7 @@ describe('the sidebar', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Review (4)');
   });
 
-  it('stops counting the changes once their list answers an error, and shows no count', async () => {
+  it('stops counting the changes once their list answers not_implemented, and shows no count', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const server = library({ reviews: 2, changes: 1, changesUnavailableFrom: 2 });
@@ -163,6 +169,22 @@ describe('the sidebar', () => {
         expect(reviewCounts(server.requests)).toBeGreaterThan(counted);
       });
       expect(changeReads(server.requests)).toBe(reads);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps counting the changes after a transient error of their list', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const server = library({ reviews: 0, changes: 1, changesFailingAt: 2 });
+      renderApp('/documents', server.fetch);
+      expect(await screen.findByRole('link', { name: 'Changes (1)' })).toBeInTheDocument();
+      await vi.advanceTimersByTimeAsync(REFRESH_MILLISECONDS);
+      expect(await screen.findByRole('link', { name: 'Changes' })).toBeInTheDocument();
+      await vi.advanceTimersByTimeAsync(REFRESH_MILLISECONDS);
+      expect(await screen.findByRole('link', { name: 'Changes (1)' })).toBeInTheDocument();
+      expect(changeReads(server.requests)).toBe(3);
     } finally {
       vi.useRealTimers();
     }
