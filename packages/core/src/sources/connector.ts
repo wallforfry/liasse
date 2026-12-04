@@ -116,6 +116,14 @@ export class SourceCredentialsError extends Error {
   override readonly name = 'SourceCredentialsError';
 }
 
+/**
+ * The source failed or did not answer in time, which says nothing of the credentials or
+ * of a file: a later attempt may succeed.
+ */
+export class SourceUnavailableError extends Error {
+  override readonly name = 'SourceUnavailableError';
+}
+
 /** One item cannot be read, and reading it again would not help: it is skipped. */
 export class SourceItemError extends Error {
   override readonly name = 'SourceItemError';

@@ -58,6 +58,7 @@ const STATUS_OF_CODE: Readonly<Record<ApiErrorCode, number>> = {
   not_implemented: 501,
   query_failed: 503,
   model_unavailable: 503,
+  source_unavailable: 503,
   not_configured: 503,
   query_timeout: 504,
   request_timeout: 504,

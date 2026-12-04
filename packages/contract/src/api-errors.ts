@@ -65,6 +65,7 @@ const KIND_OF_CODE = {
   request_timeout: 'timeout',
   query_failed: 'unavailable',
   model_unavailable: 'unavailable',
+  source_unavailable: 'unavailable',
   not_configured: 'unavailable',
   not_implemented: 'not_implemented',
 } as const satisfies Readonly<Record<string, ApiErrorKind>>;

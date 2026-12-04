@@ -5,7 +5,7 @@ import {
   SourceFileChangedError,
   SourceFileUnavailableError,
 } from '../ingest/document-file.ts';
-import { SourceCredentialsError } from '../sources/connector.ts';
+import { SourceCredentialsError, SourceUnavailableError } from '../sources/connector.ts';
 import { StorageObjectNotFoundError } from '../storage/errors.ts';
 import type { ApiContext } from './context.ts';
 import { ApiError, documentNotFound } from './errors.ts';
@@ -36,6 +36,12 @@ const fileError = (error: unknown): ApiError | undefined => {
       'The source that keeps this file refused its credentials: connect it again.',
     );
   }
+  if (error instanceof SourceUnavailableError) {
+    return new ApiError(
+      'source_unavailable',
+      'The source that keeps this file failed or did not answer: try again later.',
+    );
+  }
   if (error instanceof SourceFileUnavailableError) {
     return new ApiError(
       'file_unavailable',
@@ -51,17 +57,20 @@ const fileError = (error: unknown): ApiError | undefined => {
  * keeps it. Rejects with `document_not_found` for an unknown or deleted document, with
  * `file_missing` when the storage lost the file (uploading the same bytes again restores
  * it), with `file_changed` when the source holds other bytes than those indexed, and
- * with `file_unavailable` when no source holds the file any more, and with
- * `source_needs_attention` when every source that keeps it refused its credentials.
+ * with `file_unavailable` when no source holds the file any more, with
+ * `source_needs_attention` when every source that keeps it refused its credentials, and
+ * with `source_unavailable` when a source that keeps it failed or did not answer. A file
+ * kept at a source is read until `signal` aborts, such as the request of the reader.
  */
 export const openDocumentFile = async (
   { db, storage, sourceFiles }: Pick<ApiContext, 'db' | 'storage' | 'sourceFiles'>,
   id: string,
+  signal?: AbortSignal,
 ): Promise<OpenedFile> => {
   const file = await getDocumentFile({ db, storage, sourceFiles }, id);
   if (file === undefined) throw documentNotFound();
   try {
-    return { mime: file.mime, filename: file.filename, stream: await file.stream() };
+    return { mime: file.mime, filename: file.filename, stream: await file.stream(signal) };
   } catch (error) {
     throw fileError(error) ?? error;
   }
