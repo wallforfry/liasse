@@ -1,9 +1,10 @@
 import type { Source } from '@liasse/sdk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { errorMessage } from '../../api/errors.ts';
 import { useClient } from '../../api/session.ts';
-import { SOURCES_QUERY_KEY } from './sources-query.ts';
+import { POLL_MILLISECONDS } from '../../lib/processing.ts';
+import { SOURCES_QUERY_KEY, sourcesQuery } from './sources-query.ts';
 
 const useRefreshSources = () => {
   const queryClient = useQueryClient();
@@ -29,19 +30,39 @@ export const useToggleSource = (source: Source) => {
   });
 };
 
-export const useRunSource = (id: string) => {
+/** When the last run of a source finished, as `useRunSource` takes it. */
+export const lastRunEnd = (source: Source): string | null => source.last_run?.finished_at ?? null;
+
+const RUN_ANSWERS = {
+  queued: 'A run is queued. This card shows what it did once it finishes.',
+  due: 'A run was already waiting for a free worker. This card shows what it did once it finishes.',
+} as const;
+
+/**
+ * Asks for a run now. The variable is `lastRunEnd` of the source when asked: the sources
+ * are read again until a run ends after it, unless the source can no longer run, since
+ * disabling it or refusing its credentials drops the queued run.
+ */
+export const useRunSource = (source: Source) => {
   const client = useClient();
   const refresh = useRefreshSources();
-  return useMutation({
-    mutationFn: async () => client.runSource(id),
+  const run = useMutation({
+    mutationFn: async (_lastEnd: string | null) => client.runSource(source.id),
     onSuccess: async ({ queued }) => {
-      toast.success(queued ? 'A run is queued.' : 'A run was already due.');
+      toast.success(queued ? RUN_ANSWERS.queued : RUN_ANSWERS.due);
       await refresh();
     },
     onError: (error) => {
       toast.error(errorMessage(error));
     },
   });
+  const awaited =
+    run.isSuccess &&
+    run.variables === lastRunEnd(source) &&
+    source.enabled &&
+    !source.needs_attention;
+  useQuery({ ...sourcesQuery(client), enabled: awaited, refetchInterval: POLL_MILLISECONDS });
+  return run;
 };
 
 /**

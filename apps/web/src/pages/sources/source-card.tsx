@@ -22,7 +22,7 @@ import { SourceCheckResult } from './source-check-result.tsx';
 import { needsGoogleConsent } from './google-consent.ts';
 import { SourceCredentials } from './source-credentials.tsx';
 import { SourceLastRun } from './source-last-run.tsx';
-import { useCheckSource, useRunSource, useToggleSource } from './use-source-actions.ts';
+import { lastRunEnd, useCheckSource, useRunSource, useToggleSource } from './use-source-actions.ts';
 
 const KIND_LABELS: Readonly<Record<SourceKind, string>> = { imap: 'IMAP', gdrive: 'Google Drive' };
 
@@ -34,7 +34,7 @@ const readsWhat = (source: Source): string =>
 /** One source: what it reads, how its last run went, and what can be done with it. */
 export const SourceCard = ({ source }: { readonly source: Source }) => {
   const toggle = useToggleSource(source);
-  const run = useRunSource(source.id);
+  const run = useRunSource(source);
   const check = useCheckSource(source.id);
   // A check describes the version it read: a save or a new consent since makes it stale.
   const checkCurrent = check.variables === source.updated_at;
@@ -94,7 +94,7 @@ export const SourceCard = ({ source }: { readonly source: Source }) => {
             !source.enabled || source.needs_attention || needsGoogleConsent(source) || run.isPending
           }
           onClick={() => {
-            run.mutate();
+            run.mutate(lastRunEnd(source));
           }}
         >
           <PlayIcon />
