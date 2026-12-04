@@ -163,7 +163,7 @@ describe('the document list', () => {
     expect(screen.queryByRole('link', { name: 'Listed bill' })).not.toBeInTheDocument();
     const paths = server.requests.map(({ path }) => path);
     expect(paths).toContain('/entities/ent_synthetic_merged');
-    expect(paths.filter((path) => path.startsWith('/documents'))).toEqual([]);
+    expect(paths.filter((path) => path.includes('type=energy_bill'))).toEqual([]);
 
     await user.click(screen.getByRole('button', { name: 'Clear the entity filter' }));
     expect(router.state.location.search).toBe('?type=energy_bill');

@@ -4,6 +4,7 @@ import { Label } from '../../components/ui/label.tsx';
 import { Textarea } from '../../components/ui/textarea.tsx';
 import { shownValue } from '../../lib/format.ts';
 import { confidenceLabel, editTextOf, type ValueDecision } from './review.ts';
+import { fieldLabel } from './review-labels.ts';
 import { ChoiceGroup } from './review-choice.tsx';
 
 // Everything below that is read from the document is rendered as React text, never as
@@ -45,30 +46,68 @@ const EditInput = ({
     />
   );
 
+const PageReference = ({
+  page,
+  href,
+}: {
+  readonly page: number | null;
+  readonly href: string | null;
+}) => {
+  if (page === null) return null;
+  const text = `page ${String(page)}`;
+  return (
+    <>
+      {', '}
+      {href === null ? (
+        text
+      ) : (
+        <a
+          className="underline underline-offset-2"
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {text}
+        </a>
+      )}
+    </>
+  );
+};
+
 export const ValueRow = ({
   reviewed,
   current,
   decision,
+  kind,
+  pageHref,
   readAgain,
   onChange,
 }: {
   readonly reviewed: ReviewedValue;
   readonly current: unknown;
   readonly decision: ValueDecision;
+  /** What the value is: common or of the type, and its kind. */
+  readonly kind: string;
+  /** The original file at the page of the quote; null when it cannot be opened there. */
+  readonly pageHref: string | null;
   /** Why the value is read again rather than decided here; null when it is decided. */
   readonly readAgain: string | null;
   readonly onChange: (decision: ValueDecision) => void;
 }) => {
   const inputId = `review-${reviewed.section}-${reviewed.name}`;
+  const label = fieldLabel(reviewed.name);
   return (
     <div className="flex flex-col gap-2 border-b pb-4 last:border-b-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
-          <p className="font-medium">{reviewed.name}</p>
+          <p>
+            <span className="font-medium">{label}</span>{' '}
+            <span className="text-sm text-muted-foreground">({kind})</span>
+          </p>
           <p className="break-words">{shownValue(current)}</p>
           <p className="text-sm text-muted-foreground">
             {confidenceLabel(reviewed.confidence)}
-            {reviewed.page === null ? '' : `, page ${String(reviewed.page)}`}
+            <PageReference page={reviewed.page} href={pageHref} />
           </p>
           {reviewed.quote === null ? null : (
             <blockquote className="border-l-2 pl-3 text-sm text-muted-foreground italic">
@@ -78,7 +117,7 @@ export const ValueRow = ({
           {readAgain === null ? null : <p className="text-sm">{readAgain}</p>}
         </div>
         <ChoiceGroup
-          label={`Decision for ${reviewed.name}`}
+          label={`Decision for ${label}`}
           choices={VALUE_CHOICES}
           value={decision.kind}
           disabled={readAgain !== null}
@@ -89,7 +128,7 @@ export const ValueRow = ({
       </div>
       {decision.kind === 'edit' && readAgain === null ? (
         <div className="grid gap-2">
-          <Label htmlFor={inputId}>New value of {reviewed.name}</Label>
+          <Label htmlFor={inputId}>New value of {label}</Label>
           <EditInput
             id={inputId}
             current={current}

@@ -1,7 +1,7 @@
 import { GOOGLE_CONSENT_UI_PATH } from '@liasse/contract';
 import { Navigate, type RouteObject } from 'react-router';
 import { AppLayout } from './layout/app-layout.tsx';
-import { JOBS_PATH } from './layout/navigation.ts';
+import { CHANGES_PATH, JOBS_PATH, REVIEW_PATH } from './layout/navigation.ts';
 import { RequireSession } from './layout/require-session.tsx';
 import { SetupGate } from './layout/setup-gate.tsx';
 import { ApiKeysPage } from './pages/account/api-keys-page.tsx';
@@ -52,7 +52,7 @@ const APPLICATION_ROUTES: RouteObject[] = [
           },
           { path: '/documents/:id', element: <DocumentPage /> },
           {
-            path: '/review',
+            path: REVIEW_PATH,
             element: (
               <DocumentListPage
                 key="review"
@@ -70,7 +70,7 @@ const APPLICATION_ROUTES: RouteObject[] = [
           { path: '/types', element: <TypesPage /> },
           { path: '/types/:slug', element: <TypePage /> },
           { path: '/graph', element: <GraphPage /> },
-          { path: '/changes', element: <ChangesPage /> },
+          { path: CHANGES_PATH, element: <ChangesPage /> },
           { path: JOBS_PATH, element: <JobsPage /> },
           { path: '/account/api-keys', element: <ApiKeysPage /> },
           { path: '/account/mcp-connections', element: <McpConnectionsPage /> },
