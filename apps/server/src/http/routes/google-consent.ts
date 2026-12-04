@@ -9,7 +9,7 @@ import { completeGoogleConsent, type SourcesContext, startGoogleConsent } from '
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { failures, jsonResponse, operation, SESSION_SCHEME, valid } from '../describe.ts';
-import type { AppEnv } from '../env.ts';
+import type { AppEnv, AppRoutes } from '../env.ts';
 import { jsonBody } from '../guards.ts';
 import { idParam } from '../query-params.ts';
 import { UI_ROOT } from '../ui/web-routes.ts';
@@ -33,7 +33,7 @@ export interface GoogleConsentRouteDeps {
   readonly signedIn: MiddlewareHandler<AppEnv>;
 }
 
-export const googleConsentRoutes = ({ sources, signedIn }: GoogleConsentRouteDeps): Hono<AppEnv> =>
+export const googleConsentRoutes = ({ sources, signedIn }: GoogleConsentRouteDeps): AppRoutes =>
   new Hono<AppEnv>()
     .post(
       '/sources/:id/google/authorize',

@@ -11,7 +11,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { resolver } from 'hono-openapi';
 import { z } from 'zod';
 import { failures, jsonResponse, operation } from '../describe.ts';
-import type { AppContext, AppEnv } from '../env.ts';
+import type { AppContext, AppEnv, AppRoutes } from '../env.ts';
 import { failure, HttpFailure } from '../errors.ts';
 import { requireMediaType } from '../guards.ts';
 import { flagParam } from '../query-params.ts';
@@ -108,7 +108,7 @@ const REQUEST_BODY = {
   },
 } as const;
 
-export const uploadRoutes = ({ authenticated }: RouteDeps): Hono<AppEnv> =>
+export const uploadRoutes = ({ authenticated }: RouteDeps): AppRoutes =>
   new Hono<AppEnv>().post(
     '/documents',
     operation({
