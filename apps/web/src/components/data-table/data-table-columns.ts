@@ -10,13 +10,11 @@ import {
 
 declare module '@tanstack/react-table' {
   // A merged declaration repeats the type parameters of TanStack's, used or not.
-  /* eslint-disable @typescript-eslint/no-unused-vars -- named as TanStack names them */
   interface ColumnMeta<
     in out TFeatures extends TableFeatures,
     in out TData extends RowData,
     TValue extends CellData = CellData,
   > {
-    /* eslint-enable @typescript-eslint/no-unused-vars */
     /** Classes of the header and of every cell of the column. */
     readonly className?: string;
   }
@@ -27,7 +25,7 @@ export type DataTableFeatures = typeof dataTableFeatures;
 export type DataTableColumns<TData extends RowData> = readonly ColumnDef<
   DataTableFeatures,
   TData,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the type of TanStack's own list
+  // oxlint-disable-next-line typescript/no-explicit-any -- the type of TanStack's own list
   any
 >[];
 
