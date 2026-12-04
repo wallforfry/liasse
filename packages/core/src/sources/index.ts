@@ -8,6 +8,7 @@ export {
   type SourceItem,
   SourceItemError,
   type SourceSession,
+  SourceUnavailableError,
 } from './connector.ts';
 export {
   createSourceRuntime,

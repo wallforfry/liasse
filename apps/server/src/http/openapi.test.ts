@@ -83,6 +83,23 @@ describe('GET /openapi.json', () => {
     expect(statuses('/sources', 'post')).toEqual(['201', '400', '401', '413', '415']);
     expect(statuses('/sources/{id}', 'patch')).toEqual(['200', '400', '401', '404', '413', '415']);
     expect(statuses('/sources/{id}/run', 'post')).toEqual(['202', '400', '401', '404', '409']);
+    expect(statuses('/sources/google/complete', 'post')).toEqual([
+      '200',
+      '400',
+      '401',
+      '413',
+      '415',
+      '503',
+    ]);
+    expect(statuses('/documents/{id}/file', 'get')).toEqual([
+      '200',
+      '400',
+      '401',
+      '404',
+      '409',
+      '410',
+      '503',
+    ]);
   });
 
   it('declares the three credentials and marks /health, the onboarding and the return from Google as public', () => {

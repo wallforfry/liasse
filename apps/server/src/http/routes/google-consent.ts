@@ -93,7 +93,7 @@ export const googleConsentRoutes = ({ sources, signedIn }: GoogleConsentRouteDep
         credentials: CREDENTIALS,
         responses: {
           200: jsonResponse('How the consent ended.', googleConsentResultSchema),
-          ...failures(400, 413, 415),
+          ...failures(400, 413, 415, 503),
         },
       }),
       signedIn,
@@ -101,6 +101,11 @@ export const googleConsentRoutes = ({ sources, signedIn }: GoogleConsentRouteDep
       valid('json', googleConsentAnswerSchema),
       async (context) =>
         context.json(
-          await completeGoogleConsent(sources, context.req.valid('json'), context.get('sessionId')),
+          await completeGoogleConsent(
+            sources,
+            context.req.valid('json'),
+            context.get('sessionId'),
+            context.req.raw.signal,
+          ),
         ),
     );
