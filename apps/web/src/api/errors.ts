@@ -5,6 +5,10 @@ import { AuthApiError } from './auth-result.ts';
 export const isUnauthorized = (error: unknown): boolean =>
   (error instanceof LiasseApiError || error instanceof AuthApiError) && error.status === 401;
 
+/** What the API answers to a feature that is not part of the build, such as consolidation. */
+export const isNotImplemented = (error: unknown): error is LiasseApiError =>
+  error instanceof LiasseApiError && error.code === 'not_implemented';
+
 /** A refusal of the UI itself, before any request: its message is written for the person. */
 export class UiRefusal extends Error {
   override readonly name = 'UiRefusal';
