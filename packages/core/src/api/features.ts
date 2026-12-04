@@ -43,6 +43,8 @@ export interface ApiFeatures extends KnowledgeFeatures {
    * Hindsight sync queues its forget there, so it commits with the tombstone.
    */
   readonly onDocumentDeleted?: (tx: Transaction, document: DeletedDocument) => Promise<void>;
+  /** Queues a Hindsight sync of the document; bound only while the integration is enabled. */
+  readonly queueHindsightSync?: (documentId: string) => Promise<void>;
 }
 
 const NOT_FOUND_CODE = 'document_not_found';

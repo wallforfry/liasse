@@ -1,0 +1,1 @@
+CREATE INDEX "jobs_listed_idx" ON "jobs" USING btree ("created_at" DESC NULLS FIRST,"id" DESC NULLS FIRST) WHERE "jobs"."status" in ('queued', 'running', 'failed');

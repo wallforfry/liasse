@@ -25,13 +25,15 @@ export const IN_PROGRESS_STATUSES = [
 /** Indexed and queryable; `needs_review` is also flagged for a person to look at. */
 export const SETTLED_STATUSES: readonly DocumentStatus[] = ['indexed', 'needs_review'];
 
-// What `documents.error` says when the queue failed the job of a document for good: the
-// worker stopped during the last attempt, the handler failed in a way it could not give
-// a code for, or a re-extraction never succeeded.
+// What `documents.error` says when the job of a document ended for good without its work:
+// the worker stopped during the last attempt, the handler failed in a way it could not
+// give a code for, a re-extraction never succeeded, or a person cancelled the processing
+// while it was queued.
 export const DOCUMENT_JOB_FAILURE_CODES = {
   stale: 'processing_abandoned',
   error: 'processing_failed',
   reextraction: 'reextraction_failed',
+  cancelled: 'processing_cancelled',
 } as const;
 
 // How a document got its type: an offered type the model chose, a type it created, or no
@@ -196,6 +198,14 @@ export const UNFINISHED_JOB_STATUSES = [
   'running',
 ] as const satisfies readonly JobStatus[];
 export type UnfinishedJobStatus = (typeof UNFINISHED_JOB_STATUSES)[number];
+
+// The statuses the job listing shows: a job that succeeded is done with, and only its
+// count is kept in the stats.
+export const LISTED_JOB_STATUSES = [
+  ...UNFINISHED_JOB_STATUSES,
+  'failed',
+] as const satisfies readonly JobStatus[];
+export type ListedJobStatus = (typeof LISTED_JOB_STATUSES)[number];
 
 // What a queued job waits for. `worker`: it is due, and waits for a worker to be free.
 // `delay`: it is not due before its `run_after`, the backoff after an attempt that failed

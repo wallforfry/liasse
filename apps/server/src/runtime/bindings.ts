@@ -133,7 +133,10 @@ const featuresOf = (deps: PipelineDeps, hindsight: HindsightIntegration): ApiFea
   requestConsolidationRun: () => requestConsolidationRun({ db: deps.db }),
   listConsolidationRuns: () => listConsolidationRuns({ db: deps.db }),
   ...(hindsight.enabled
-    ? { onDocumentDeleted: (tx, { id }) => hindsight.enqueueSync(tx, id) }
+    ? {
+        onDocumentDeleted: (tx, { id }) => hindsight.enqueueSync(tx, id),
+        queueHindsightSync: (id) => hindsight.enqueueSync(deps.db, id),
+      }
     : {}),
 });
 

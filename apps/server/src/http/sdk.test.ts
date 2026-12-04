@@ -312,6 +312,49 @@ describe('the TypeScript SDK', () => {
     });
   });
 
+  it('lists the jobs, cancels a queued processing, and retries or dismisses failed jobs', async () => {
+    const { id } = await client.uploadDocument({
+      file: new File([syntheticPdf('sdk jobs')], 'jobs.pdf'),
+    });
+    const { jobs: queued } = await client.listJobs({ status: 'queued', kind: 'process_document' });
+    const processing = queued.find(({ document_id: documentId }) => documentId === id);
+    expect(processing).toMatchObject({ status: 'queued', cancellable: true, retryable: false });
+    await client.cancelJob(processing?.id ?? '');
+    expect(await client.getDocument(id)).toMatchObject({
+      status: 'failed',
+      error: 'processing_cancelled',
+    });
+    expect(await refusal(client.cancelJob(processing?.id ?? ''))).toMatchObject({
+      status: 404,
+      code: 'job_not_found',
+    });
+
+    const failedProcessing = async () => {
+      const [row] = await harness.database.db
+        .insert(jobs)
+        .values({ kind: 'process_document', payload: { documentId: id }, status: 'failed' })
+        .returning({ id: jobs.id });
+      return row?.id ?? '';
+    };
+    const failed = await failedProcessing();
+    expect((await client.listJobs({ status: 'failed' })).jobs).toContainEqual(
+      expect.objectContaining({ id: failed, retryable: true, cancellable: false }),
+    );
+    expect(await client.retryJob(failed)).toEqual({ queued: true });
+    expect(await client.getDocument(id)).toMatchObject({ status: 'received', error: null });
+
+    const stale = await failedProcessing();
+    expect(await refusal(client.retryJob(stale))).toMatchObject({
+      status: 400,
+      code: 'job_not_retryable',
+    });
+    await client.dismissJob(stale);
+    expect(await refusal(client.dismissJob(stale))).toMatchObject({
+      status: 404,
+      code: 'job_not_found',
+    });
+  });
+
   it('deletes a document, after which it is not found', async () => {
     const { id } = await client.uploadDocument({
       file: new File([syntheticPdf('sdk deletion')], 'gone.pdf'),

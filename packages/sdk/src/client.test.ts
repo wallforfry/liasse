@@ -188,6 +188,58 @@ describe('createLiasseClient', () => {
     expect(bodies[3]).toEqual({ kind: 'imap', enabled: false });
   });
 
+  it('lists, cancels, retries and dismisses jobs on their routes', async () => {
+    const job = {
+      id: 'job_01',
+      kind: 'process_document',
+      status: 'failed',
+      attempts: 3,
+      max_attempts: 3,
+      run_after: '2026-11-18T08:00:00.000Z',
+      created_at: '2026-11-18T08:00:00.000Z',
+      last_error: 'Synthetic failure',
+      document_id: 'doc_01',
+      source_id: null,
+      cancellable: false,
+      retryable: true,
+    };
+    const server = answering((url, method) => {
+      if (url.endsWith('/retry')) return json({ queued: true }, 202);
+      if (method === 'GET') return json({ jobs: [job], truncated: false });
+      return new Response(null, { status: 204 });
+    });
+    const client = createLiasseClient({
+      baseUrl: 'https://liasse.example.com',
+      session: true,
+      fetch: server.fetch,
+    });
+    expect(await client.listJobs({ status: 'failed', kind: 'process_document' })).toEqual({
+      jobs: [job],
+      truncated: false,
+    });
+    await client.listJobs();
+    await client.cancelJob('job_02');
+    expect(await client.retryJob('job_01')).toEqual({ queued: true });
+    await client.dismissJob('job_01');
+    expect(server.sent.map(({ url, init }) => `${init?.method ?? 'GET'} ${url}`)).toEqual([
+      'GET https://liasse.example.com/jobs?status=failed&kind=process_document',
+      'GET https://liasse.example.com/jobs',
+      'POST https://liasse.example.com/jobs/job_02/cancel',
+      'POST https://liasse.example.com/jobs/job_01/retry',
+      'DELETE https://liasse.example.com/jobs/job_01',
+    ]);
+  });
+
+  it('rejects a job answer outside the contract', async () => {
+    const server = answering(() => json({ jobs: [{ id: 'job_01', status: 'succeeded' }] }));
+    const client = createLiasseClient({
+      baseUrl: 'https://liasse.example.com',
+      session: true,
+      fetch: server.fetch,
+    });
+    await expect(client.listJobs()).rejects.toBeInstanceOf(LiasseResponseError);
+  });
+
   it('rejects a source answer outside the contract', async () => {
     const server = answering(() => json({ sources: [{ id: 'src_01', kind: 'pop3' }] }));
     const client = createLiasseClient({

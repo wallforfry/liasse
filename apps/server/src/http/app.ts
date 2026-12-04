@@ -21,6 +21,7 @@ import { requestId, requestTimeout, requireSettings, securityHeaders } from './g
 import { createHttpMetrics } from './metrics.ts';
 import { documentRoutes } from './routes/documents.ts';
 import { fileRoutes } from './routes/file.ts';
+import { jobRoutes } from './routes/jobs.ts';
 import { mcpRoutes } from './routes/mcp.ts';
 import { registryRoutes } from './routes/registry.ts';
 import { searchRoutes } from './routes/search.ts';
@@ -154,6 +155,7 @@ export const createApp = ({
   );
   app.route('/', searchRoutes({ authenticated }));
   app.route('/', registryRoutes({ authenticated }));
+  app.route('/', jobRoutes({ authenticated }));
   app.route(
     '/',
     settingsRoutes({

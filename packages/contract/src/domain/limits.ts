@@ -195,6 +195,8 @@ export const MAX_CHANGE_RATIONALE_LENGTH = 1000;
 export const MAX_LISTED_CHANGES = 100;
 // Consolidation runs one listing returns, newest first.
 export const MAX_LISTED_CONSOLIDATION_RUNS = 10;
+// Jobs one listing returns, newest first.
+export const MAX_LISTED_JOBS = 100;
 
 // The length of an account password, checked by the onboarding, the auth server and the web
 // UI alike. The upper bound keeps the cost of one hash bounded.
