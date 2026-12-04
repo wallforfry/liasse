@@ -3,9 +3,10 @@ import {
   type ListDocumentsOptions,
   listDocumentsOptionsSchema,
 } from '@liasse/contract';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { documents, isLiveDocument } from '../db/schema/documents.ts';
 import { docTypes } from '../db/schema/registry.ts';
+import { PIPELINE_PROVENANCE_KEY } from '../domain/provenance.ts';
 import { documentFilter } from '../search/filters.ts';
 import type { ApiContext } from './context.ts';
 import { reviewReasons } from './document-review.ts';
@@ -44,7 +45,10 @@ export const listDocuments = async (
   );
   const [rows, total] = await Promise.all([
     db
-      .select({ ...SUMMARY_COLUMNS, provenance: documents.provenance })
+      .select({
+        ...SUMMARY_COLUMNS,
+        pipeline: sql<unknown>`${documents.provenance} -> ${PIPELINE_PROVENANCE_KEY}`,
+      })
       .from(documents)
       .leftJoin(docTypes, eq(docTypes.id, documents.typeId))
       .where(matching)
@@ -54,11 +58,16 @@ export const listDocuments = async (
     db.$count(documents, matching),
   ]);
   return {
-    documents: rows.map(({ provenance, ...row }) => {
+    documents: rows.map(({ pipeline, ...row }) => {
       const summary = toDocumentSummary(row);
       return {
         ...summary,
-        review_reasons: [...reviewReasons({ ...summary, provenance }, confidenceThreshold)],
+        review_reasons: [
+          ...reviewReasons(
+            { ...summary, provenance: { [PIPELINE_PROVENANCE_KEY]: pipeline } },
+            confidenceThreshold,
+          ),
+        ],
       };
     }),
     total,
