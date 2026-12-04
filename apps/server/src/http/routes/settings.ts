@@ -15,7 +15,7 @@ import {
 } from '@liasse/core/api';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { failures, jsonResponse, operation, SESSION_SCHEME, valid } from '../describe.ts';
-import type { AppEnv } from '../env.ts';
+import type { AppEnv, AppRoutes } from '../env.ts';
 import { jsonBody } from '../guards.ts';
 
 const TAG = 'Settings';
@@ -36,7 +36,7 @@ export const settingsRoutes = ({
   settings,
   signedIn,
   signedInToCheck,
-}: SettingsRouteDeps): Hono<AppEnv> =>
+}: SettingsRouteDeps): AppRoutes =>
   new Hono<AppEnv>()
     .get(
       '/settings',

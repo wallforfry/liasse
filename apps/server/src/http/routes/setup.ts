@@ -10,7 +10,7 @@ import { checkSetup, completeSetup, readSetupStatus, type SetupContext } from '@
 import { Hono, type MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 import { failures, jsonResponse, operation, valid } from '../describe.ts';
-import type { AppEnv } from '../env.ts';
+import type { AppEnv, AppRoutes } from '../env.ts';
 import { jsonBody } from '../guards.ts';
 
 const TAG = 'Setup';
@@ -25,7 +25,7 @@ export interface SetupRouteDeps {
 }
 
 /** The onboarding: public routes, guarded by the setup token while no account exists. */
-export const setupRoutes = ({ setup, timed, attempt }: SetupRouteDeps): Hono<AppEnv> =>
+export const setupRoutes = ({ setup, timed, attempt }: SetupRouteDeps): AppRoutes =>
   new Hono<AppEnv>()
     .get(
       SETUP_BASE_PATH,

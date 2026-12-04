@@ -4,7 +4,7 @@ import type { Database } from '@liasse/core/db';
 import type { MiddlewareHandler } from 'hono';
 import { Hono } from 'hono';
 import { jsonResponse, operation } from '../describe.ts';
-import type { AppEnv } from '../env.ts';
+import type { AppEnv, AppRoutes } from '../env.ts';
 import {
   type HttpMetrics,
   METRICS_CONTENT_TYPE,
@@ -22,7 +22,7 @@ export interface SystemRouteDeps {
   readonly metrics: HttpMetrics;
 }
 
-export const systemRoutes = ({ credentialed, db, ping, metrics }: SystemRouteDeps): Hono<AppEnv> =>
+export const systemRoutes = ({ credentialed, db, ping, metrics }: SystemRouteDeps): AppRoutes =>
   new Hono<AppEnv>()
     .get(
       '/health',
