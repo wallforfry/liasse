@@ -1,5 +1,6 @@
 import { SETTLED_STATUSES } from '@liasse/contract/domain';
 import type { Database } from '../db/client.ts';
+import type { Transaction } from '../ingest/existing-document.ts';
 import { writeIfLive } from '../ingest/live-write.ts';
 import { enqueue } from '../jobs/enqueue.ts';
 import { loadDocument } from './document.ts';
@@ -15,7 +16,7 @@ export type ReextractionOutcome = 'queued' | 'not_settled' | 'not_found';
  * refused. The re-extraction keeps what was corrected by hand, as every extraction does.
  */
 export const requestReextraction = async (
-  db: Database,
+  db: Database | Transaction,
   documentId: string,
 ): Promise<ReextractionOutcome> => {
   const outcome = await writeIfLive(db, documentId, async (tx): Promise<ReextractionOutcome> => {

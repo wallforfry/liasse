@@ -1,6 +1,7 @@
 import { SETTLED_STATUSES } from '@liasse/contract/domain';
 import { eq } from 'drizzle-orm';
 import type { Database } from '../db/client.ts';
+import type { Transaction } from '../ingest/existing-document.ts';
 import { documents } from '../db/schema/documents.ts';
 import { writeIfLive } from '../ingest/live-write.ts';
 import { cleanHint } from '../ingest/untrusted-text.ts';
@@ -39,7 +40,7 @@ const withRejected = (rejected: readonly string[], typeId: string | null): reado
  * reclassification chooses until a person sets the type by hand.
  */
 export const requestReclassification = async (
-  db: Database,
+  db: Database | Transaction,
   documentId: string,
   { hint, newType, keepHint = false, onlyIf = () => true }: ReclassificationRequest,
 ): Promise<ReclassificationOutcome> => {

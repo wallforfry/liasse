@@ -1,14 +1,21 @@
 import { and, eq, ne } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { JsonObject } from '../db/columns.ts';
+import { createDb } from '../db/client.ts';
 import { documents } from '../db/schema/documents.ts';
 import { jobs } from '../db/schema/jobs.ts';
 import { ingestionSources } from '../db/schema/sources.ts';
+import { enqueueHindsightSync } from '../hindsight/sync-job.ts';
+import type { JobExecutor } from '../jobs/enqueue.ts';
 import { insertSyntheticDocument } from '../testing/fixtures.ts';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database.ts';
 import type { ApiFeatures } from './features.ts';
 import { ApiError } from './errors.ts';
 import { retryJob } from './jobs.ts';
+
+const queueHindsightSync = async (executor: JobExecutor, documentId: string): Promise<void> => {
+  await enqueueHindsightSync(executor, documentId);
+};
 
 const refusalOf = async (work: Promise<unknown>): Promise<ApiError> => {
   try {
@@ -173,13 +180,10 @@ describe('retryJob', () => {
     const { id: documentId } = await insertSyntheticDocument(database.db, { status: 'indexed' });
     const id = await failedJob('hindsight_sync', { documentId });
     expect((await expectRefused(id)).message).toContain('Hindsight');
-    const synced: string[] = [];
-    const queueHindsightSync = (synchronized: string) => {
-      synced.push(synchronized);
-      return Promise.resolve();
-    };
     expect(await retryJob(context({ queueHindsightSync }), id)).toEqual({ queued: true });
-    expect(synced).toEqual([documentId]);
+    expect(await queuedBesides(id)).toEqual([
+      { kind: 'hindsight_sync', payload: { documentId }, status: 'queued' },
+    ]);
     expect(await stillThere(id)).toBe(false);
   });
 
@@ -272,6 +276,59 @@ describe('retryJob', () => {
 
   it('refuses a payload that does not match its kind', async () => {
     await expectRefused(await failedJob('reindex_document', { document: 'doc_x' }));
+  });
+
+  // The failed job is held by a transaction: a retry that wrote through another connection
+  // of the pool would wait for one while every connection waits for it.
+  it('retries a job of every kind on a pool of one connection', async () => {
+    const single = createDb(database.url, { maxConnections: 1 });
+    try {
+      const { id: failed } = await insertSyntheticDocument(database.db, { status: 'failed' });
+      const { id: settled } = await insertSyntheticDocument(database.db, { status: 'indexed' });
+      const { id: tombstone } = await insertSyntheticDocument(database.db, { status: 'deleted' });
+      const [source] = await database.db
+        .insert(ingestionSources)
+        .values({
+          kind: 'imap',
+          name: 'Synthetic mailbox',
+          pollIntervalMinutes: 5,
+          config: {
+            host: 'imap.example.test',
+            port: 993,
+            security: 'tls',
+            username: 'synthetic',
+            mailboxes: ['INBOX'],
+            start_date: '2026-01-01',
+            include_messages_without_attachments: false,
+          },
+          secret: 'synthetic-sealed-secret',
+        })
+        .returning({ id: ingestionSources.id });
+      const failedJobs = [
+        await failedJob('process_document', { documentId: failed }),
+        await failedJob('reextract_document', { documentId: settled }),
+        await failedJob('reindex_document', { documentId: settled }),
+        await failedJob('detect_links', { documentId: settled }),
+        await failedJob('delete_file', { documentId: tombstone }),
+        await failedJob('hindsight_sync', { documentId: settled }),
+        await failedJob('source_poll', { sourceId: source?.id ?? '' }),
+        await failedJob('consolidate', { trigger: 'batch' }),
+      ];
+      const features: ApiFeatures = { queueHindsightSync };
+      for (const id of failedJobs) {
+        expect(await retryJob({ db: single.db, features }, id)).toEqual({ queued: true });
+      }
+      const reclassified = await failedJob('reclassify_document', {
+        documentId: settled,
+        rejectedTypeId: null,
+        newType: false,
+      });
+      await database.db.delete(jobs).where(eq(jobs.kind, 'reextract_document'));
+      expect(await retryJob({ db: single.db, features }, reclassified)).toEqual({ queued: true });
+      expect(await database.db.$count(jobs, eq(jobs.status, 'failed'))).toBe(0);
+    } finally {
+      await single.close();
+    }
   });
 
   it('queues one job for two retries of the same failed job at once', async () => {

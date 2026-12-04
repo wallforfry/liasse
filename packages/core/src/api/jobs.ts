@@ -14,7 +14,7 @@ import type { JobTransaction } from '../jobs/kinds.ts';
 import { deleteJobRow, listJobRows, lockJobRow, readJobRow } from '../jobs/rows.ts';
 import type { ApiContext } from './context.ts';
 import { ApiError } from './errors.ts';
-import { type RetryContext, retryOf } from './job-retries.ts';
+import { retryOf } from './job-retries.ts';
 import { cancelRefusalOf, jobViewOf, payloadRefsOf } from './job-view.ts';
 
 const jobNotFound = (): ApiError => new ApiError('job_not_found', 'No job has this id.');
@@ -92,10 +92,13 @@ const notFailed = (action: string) => (): ApiError =>
  * Queues again the work of a failed job, by the path a person would take to ask for it, and
  * removes the failed job. Refused when that path refuses: what the job worked on changed.
  *
- * The failed job is held until the retry is queued, so two retries of it never both run.
+ * The retry is queued in the transaction that holds and removes the failed job, on one
+ * connection: two retries of it never both run, and the new job commits with the removal.
  */
-export const retryJob = async (context: RetryContext, id: string): Promise<JobRetry> => {
-  const { db } = context;
+export const retryJob = async (
+  { db, features }: Pick<ApiContext, 'db' | 'features'>,
+  id: string,
+): Promise<JobRetry> => {
   const outcome = await db.transaction(async (tx) => {
     const row = await lockJobRow(tx, id, 'failed');
     if (row === undefined) return undefined;
@@ -103,7 +106,7 @@ export const retryJob = async (context: RetryContext, id: string): Promise<JobRe
     if (retry === undefined) {
       throw new ApiError('job_not_retryable', `A ${row.kind} job cannot be retried: dismiss it.`);
     }
-    const retried = await retry(context, row.payload);
+    const retried = await retry({ tx, features }, row.payload);
     if ('refused' in retried) {
       throw new ApiError('job_not_retryable', `${retried.refused} Dismiss the job instead.`);
     }

@@ -135,7 +135,7 @@ const featuresOf = (deps: PipelineDeps, hindsight: HindsightIntegration): ApiFea
   ...(hindsight.enabled
     ? {
         onDocumentDeleted: (tx, { id }) => hindsight.enqueueSync(tx, id),
-        queueHindsightSync: (id) => hindsight.enqueueSync(deps.db, id),
+        queueHindsightSync: (executor, id) => hindsight.enqueueSync(executor, id),
       }
     : {}),
 });

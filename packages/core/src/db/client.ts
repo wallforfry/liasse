@@ -2,8 +2,16 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from './schema/index.ts';
 
-export const createDb = (databaseUrl: string) => {
-  const client = postgres(databaseUrl, { onnotice: () => undefined });
+export interface DbOptions {
+  /** The most connections of the pool; the default of postgres.js otherwise. */
+  readonly maxConnections?: number;
+}
+
+export const createDb = (databaseUrl: string, { maxConnections }: DbOptions = {}) => {
+  const client = postgres(databaseUrl, {
+    onnotice: () => undefined,
+    ...(maxConnections === undefined ? {} : { max: maxConnections }),
+  });
   return {
     db: drizzle(client, { schema }),
     ping: async (): Promise<void> => {
