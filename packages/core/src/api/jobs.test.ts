@@ -167,6 +167,28 @@ describe('the job queue of the operator', () => {
       expect(listed.jobs).toHaveLength(MAX_LISTED_JOBS);
       expect(listed.truncated).toBe(true);
     });
+
+    it('reads no succeeded job, even when more of them are newer than the listed ones', async () => {
+      const earlier = new Date(Date.UTC(2026, 10, 1, 8));
+      const failed = await addJob({
+        kind: 'detect_links',
+        payload: {},
+        status: 'failed',
+        createdAt: earlier,
+      });
+      const queued = await addJob({ kind: 'detect_links', payload: {}, createdAt: earlier });
+      await database.db.insert(jobs).values(
+        Array.from({ length: MAX_LISTED_JOBS + 1 }, () => ({
+          kind: 'detect_links',
+          payload: {},
+          status: 'succeeded' as const,
+        })),
+      );
+      const listed = await listJobs(database, {});
+      expect(listed.jobs.map(({ id }) => id).toSorted()).toEqual([failed, queued].toSorted());
+      expect(listed.truncated).toBe(false);
+      expect((await listJobs(database, { kind: 'detect_links' })).jobs).toHaveLength(2);
+    });
   });
 
   describe('cancelJob', () => {

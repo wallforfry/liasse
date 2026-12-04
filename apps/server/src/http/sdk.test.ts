@@ -6,7 +6,7 @@ import {
   type LiasseClient,
   type TypeSuggestion,
 } from '@liasse/sdk';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Listener, listen } from '../runtime/listen.ts';
 import {
@@ -358,6 +358,37 @@ describe('the TypeScript SDK', () => {
       status: 404,
       code: 'job_not_found',
     });
+  });
+
+  it('refuses a job action that its status or its kind does not allow', async () => {
+    const addJob = async (job: typeof jobs.$inferInsert) => {
+      const [row] = await harness.database.db.insert(jobs).values(job).returning({ id: jobs.id });
+      return row?.id ?? '';
+    };
+    const queued = await addJob({ kind: 'detect_links', payload: {} });
+    const failed = await addJob({ kind: 'detect_links', payload: {}, status: 'failed' });
+    const sourceRun = await addJob({ kind: 'source_poll', payload: { sourceId: 'src_synthetic' } });
+    const unknown = 'job_01JC0000000000000000000000';
+    const refusals = await Promise.all([
+      refusal(client.retryJob(queued)),
+      refusal(client.dismissJob(queued)),
+      refusal(client.cancelJob(failed)),
+      refusal(client.cancelJob(sourceRun)),
+      refusal(client.retryJob(unknown)),
+      refusal(client.cancelJob(unknown)),
+    ]);
+    expect(refusals.map(({ status, code }) => ({ status, code }))).toEqual([
+      { status: 400, code: 'job_not_failed' },
+      { status: 400, code: 'job_not_failed' },
+      { status: 400, code: 'job_not_cancellable' },
+      { status: 400, code: 'job_not_cancellable' },
+      { status: 404, code: 'job_not_found' },
+      { status: 404, code: 'job_not_found' },
+    ]);
+    expect((await client.listJobs({ kind: 'detect_links' })).jobs.map(({ id }) => id)).toEqual(
+      expect.arrayContaining([queued, failed]),
+    );
+    await harness.database.db.delete(jobs).where(inArray(jobs.id, [queued, failed, sourceRun]));
   });
 
   it('deletes a document, after which it is not found', async () => {
