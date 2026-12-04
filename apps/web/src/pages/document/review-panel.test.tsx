@@ -57,7 +57,11 @@ describe('the review panel', () => {
         rejected_values: 1,
         rejections: [{ section: 'core', name: 'due_date', reason: 'quote_not_found', count: 1 }],
         type: { ...FLAGGED_DOCUMENT.review.type, confidence: 0.5 },
-        values: [reviewed('reference', 'core', true), reviewed('amount', 'core', true)],
+        values: [
+          reviewed('reference', 'core', true),
+          reviewed('amount', 'core', true),
+          reviewed('note', 'fields', true),
+        ],
       },
     };
     const note = {
@@ -91,12 +95,12 @@ describe('the review panel', () => {
       '/documents/doc_01FLAGGED/file#page=2',
     );
     expect(
-      screen.getByText('Submitting keeps the type note and accepts 2 values.'),
+      screen.getByText('Submitting keeps the type note and accepts 3 values.'),
     ).toBeInTheDocument();
     const reference = screen.getByRole('group', { name: 'Decision for Reference' });
     await user.click(within(reference).getByRole('button', { name: 'Reject' }));
     expect(
-      screen.getByText('Submitting keeps the type note, accepts 1 value and clears 1 value.'),
+      screen.getByText('Submitting keeps the type note, accepts 2 values and clears 1 value.'),
     ).toBeInTheDocument();
   });
 

@@ -86,12 +86,14 @@ describe('the labels of a review', () => {
     );
   });
 
-  it('names the type and the doubtful values as what lowers the confidence', () => {
-    expect(weakPoints(REVIEW)).toEqual([
-      'the type (confidence 50%)',
-      'Due date (confidence 40%)',
-      'Meter (confidence unknown)',
-    ]);
+  it('names the type and the doubtful common values as what lowers the confidence', () => {
+    expect(weakPoints(REVIEW)).toEqual(['the type (confidence 50%)', 'Due date (confidence 40%)']);
+    expect(
+      weakPoints({
+        ...REVIEW,
+        values: [value('issuer', 'core', null), value('meter', 'fields', 0.2)],
+      }),
+    ).toEqual(['the type (confidence 50%)', 'Issuer (confidence unknown)']);
     expect(
       weakPoints({ ...REVIEW, type: { ...REVIEW.type, confidence: 0.9 }, values: [] }),
     ).toEqual([]);

@@ -51,7 +51,9 @@ export const valueKindLabel = (
 
 /**
  * What weighs the confidence of the document down: the type when the classification is
- * below the threshold, and the values the server calls doubtful. Empty when none does.
+ * below the threshold, and the common values the server calls doubtful, since the
+ * confidence of a document is the lower of its classification and the mean of its common
+ * values; the fields of its type do not count. Empty when none does.
  */
 export const weakPoints = (review: DocumentReview): readonly string[] => {
   const { type, threshold } = review;
@@ -59,7 +61,7 @@ export const weakPoints = (review: DocumentReview): readonly string[] => {
   return [
     ...(typeWeak ? [`the type (${confidenceLabel(type.confidence)})`] : []),
     ...review.values
-      .filter(({ doubtful }) => doubtful)
+      .filter(({ section, doubtful }) => section === 'core' && doubtful)
       .map((value) => `${fieldLabel(value.name)} (${confidenceLabel(value.confidence)})`),
   ];
 };
