@@ -20,8 +20,11 @@ export interface FakeGoogle {
   /** A refresh token for the read access to Drive, as a completed consent leaves one. */
   readonly grant: () => string;
   readonly revoked: () => readonly string[];
-  /** The next `times` requests to the token endpoint answer `status`, as an outage of Google. */
-  readonly failToken: (status: number, times?: number) => void;
+  /**
+   * The next `times` requests to the token endpoint answer `status`, as an outage of Google;
+   * with `reset`, its headers only, before the connection is closed.
+   */
+  readonly failToken: (status: number, times?: number, reset?: boolean) => void;
   /**
    * The next `times` requests to the token endpoint get no answer, not even a status, or
    * with `body` their status and headers only.
@@ -35,6 +38,12 @@ export interface FakeGoogle {
 }
 
 const send = (response: ServerResponse, reply: DriveReply): void => {
+  if ('reset' in reply) {
+    response.writeHead(reply.reset, { 'content-type': 'application/json' });
+    response.flushHeaders();
+    response.socket?.destroy();
+    return;
+  }
   if ('stalled' in reply) {
     if (reply.stalled === 'body') {
       response.writeHead(200, { 'content-type': 'application/json' });
@@ -68,7 +77,7 @@ export const startFakeGoogle = async (): Promise<FakeGoogle> => {
   const oauth = createFakeOAuth();
   const drive = createFakeDriveState();
   const driveRequests: string[] = [];
-  const tokenFailure = { status: 500, left: 0 };
+  const tokenFailure = { status: 500, left: 0, reset: false };
   const stalls = { received: 0, closed: 0 };
   const tokenStalls: { left: number; part: 'answer' | 'body' } = { left: 0, part: 'answer' };
   const tokenReply = (form: URLSearchParams): DriveReply => {
@@ -78,7 +87,9 @@ export const startFakeGoogle = async (): Promise<FakeGoogle> => {
     }
     if (tokenFailure.left === 0) return oauth.token(form);
     tokenFailure.left -= 1;
-    return { status: tokenFailure.status, body: { error: 'backend_error' } };
+    return tokenFailure.reset
+      ? { reset: tokenFailure.status }
+      : { status: tokenFailure.status, body: { error: 'backend_error' } };
   };
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://fake.test');
@@ -119,9 +130,10 @@ export const startFakeGoogle = async (): Promise<FakeGoogle> => {
     consent: oauth.consent,
     grant: oauth.grant,
     revoked: oauth.revoked,
-    failToken: (status, times = 1) => {
+    failToken: (status, times = 1, reset = false) => {
       tokenFailure.status = status;
       tokenFailure.left = times;
+      tokenFailure.reset = reset;
     },
     stallToken: (times = 1, part = 'answer') => {
       tokenStalls.left = times;

@@ -8,7 +8,8 @@ const PAGE_SIZE = 2;
 export type DriveReply =
   | FakeReply
   | { readonly status: 200; readonly bytes: Uint8Array }
-  | { readonly stalled: 'answer' | 'body' };
+  | { readonly stalled: 'answer' | 'body' }
+  | { readonly reset: number };
 
 const page = <Entry>(entries: readonly Entry[], token: string | null) => {
   const start = token === null ? 0 : Number(token);

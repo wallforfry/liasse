@@ -79,6 +79,14 @@ describe('the Drive client', () => {
     ).rejects.toBeInstanceOf(SourceUnavailableError);
   });
 
+  it('answers unavailable when Google closes the connection in the body of a 503', async () => {
+    google.failToken(503, 1, true);
+    const oauth = createGoogleOAuth(google.endpoints);
+    await expect(
+      oauth.accessToken(google.client, google.grant(), new AbortController().signal),
+    ).rejects.toBeInstanceOf(SourceUnavailableError);
+  });
+
   it('opens a file with the signal of its reader, never one bounded by itself', async () => {
     const bytes = syntheticPdf('read');
     const file = google.drive.file('a.pdf', google.drive.rootId, bytes);

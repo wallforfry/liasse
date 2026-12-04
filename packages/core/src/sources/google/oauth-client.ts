@@ -60,8 +60,16 @@ const postForm = async (
     },
     signal,
   );
-  const body = jsonOf(await readUpstream(TOKEN_ENDPOINT, () => response.text(), bounded, signal));
-  if (response.ok) return body;
+  const read = readUpstream(TOKEN_ENDPOINT, () => response.text(), bounded, signal);
+  if (response.ok) return jsonOf(await read);
+  // A refusal whose body is cut off is still decided by its status, so a reset 5xx stays
+  // an outage.
+  const body = jsonOf(
+    await read.catch((error: unknown) => {
+      if (signal.aborted) throw error;
+      return '';
+    }),
+  );
   const refusal = tokenErrorSchema.safeParse(body);
   if (refusal.success && REFUSALS.includes(refusal.data.error)) {
     throw new GoogleAuthorizationError(`Google refused the authorization (${refusal.data.error}).`);
