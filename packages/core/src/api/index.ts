@@ -27,6 +27,7 @@ export {
   type FileUrls,
 } from './file-url.ts';
 export { getDocument } from './get-document.ts';
+export { cancelJob, dismissJob, listJobs, retryJob } from './jobs.ts';
 export { getSubject, type KnowledgeFeatures, recall, timeline } from './knowledge.ts';
 export { listDocuments } from './list-documents.ts';
 export { getEntity, listEntities } from './list-entities.ts';

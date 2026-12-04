@@ -11,33 +11,48 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
 } from '../components/ui/sidebar.tsx';
 import { useSidebar } from '../components/ui/sidebar-context.ts';
 import { ACCOUNT_NAVIGATION, NAVIGATION, type NavigationItem } from './navigation.ts';
+import { usePendingCounts } from './use-pending-counts.ts';
 
 interface NavigationGroupProps {
   readonly label: string;
   readonly items: readonly NavigationItem[];
   readonly pathname: string;
   readonly onNavigate: () => void;
+  /** What waits behind the item of a path, shown beside it; none when nothing waits. */
+  readonly counts?: Readonly<Record<string, string | undefined>>;
 }
 
-const NavigationGroup = ({ label, items, pathname, onNavigate }: NavigationGroupProps) => (
+const NavigationGroup = ({
+  label,
+  items,
+  pathname,
+  onNavigate,
+  counts = {},
+}: NavigationGroupProps) => (
   <SidebarGroup>
     <SidebarGroupLabel>{label}</SidebarGroupLabel>
     <SidebarMenu>
-      {items.map(({ label: itemLabel, path, icon: Icon }) => (
-        <SidebarMenuItem key={path}>
-          <SidebarMenuButton asChild isActive={pathname.startsWith(path)} tooltip={itemLabel}>
-            <Link to={path} onClick={onNavigate}>
-              <Icon />
-              <span>{itemLabel}</span>
-            </Link>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      ))}
+      {items.map(({ label: itemLabel, path, icon: Icon }) => {
+        const count = counts[path];
+        const name = count === undefined ? itemLabel : `${itemLabel} (${count})`;
+        return (
+          <SidebarMenuItem key={path}>
+            <SidebarMenuButton asChild isActive={pathname.startsWith(path)} tooltip={name}>
+              <Link to={path} onClick={onNavigate} aria-label={name}>
+                <Icon />
+                <span>{itemLabel}</span>
+              </Link>
+            </SidebarMenuButton>
+            {count === undefined ? null : <SidebarMenuBadge aria-hidden>{count}</SidebarMenuBadge>}
+          </SidebarMenuItem>
+        );
+      })}
     </SidebarMenu>
   </SidebarGroup>
 );
@@ -46,6 +61,7 @@ export const AppSidebar = () => {
   const { pathname } = useLocation();
   const { logOut } = useSession();
   const { isMobile, setOpenMobile } = useSidebar();
+  const pendingCounts = usePendingCounts();
   const closeOnMobile = () => {
     if (isMobile) setOpenMobile(false);
   };
@@ -75,6 +91,7 @@ export const AppSidebar = () => {
           items={NAVIGATION}
           pathname={pathname}
           onNavigate={closeOnMobile}
+          counts={pendingCounts}
         />
         <NavigationGroup
           label="Account"

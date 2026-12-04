@@ -26,6 +26,7 @@ const SUMMARY = {
   core: {},
   ingested_at: '2026-11-01T09:00:00.000Z',
   updated_at: '2026-11-01T09:00:00.000Z',
+  review_reasons: [],
 };
 
 const RESULT = {
@@ -163,7 +164,7 @@ describe('the document list', () => {
     expect(screen.queryByRole('link', { name: 'Listed bill' })).not.toBeInTheDocument();
     const paths = server.requests.map(({ path }) => path);
     expect(paths).toContain('/entities/ent_synthetic_merged');
-    expect(paths.filter((path) => path.startsWith('/documents'))).toEqual([]);
+    expect(paths.filter((path) => path.includes('type=energy_bill'))).toEqual([]);
 
     await user.click(screen.getByRole('button', { name: 'Clear the entity filter' }));
     expect(router.state.location.search).toBe('?type=energy_bill');
@@ -185,6 +186,30 @@ describe('the document list', () => {
     expect(
       screen.queryByRole('button', { name: 'Clear the entity filter' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('says why each document of the review queue is flagged', async () => {
+    const flagged = {
+      ...SUMMARY,
+      status: 'needs_review',
+      review_reasons: ['low_confidence', 'rejected_values'],
+    };
+    const server = fakeServer((request) => {
+      if (request.path.startsWith('/types')) return json({ types: [] });
+      if (!request.path.startsWith('/documents')) return undefined;
+      const documents = request.path.includes('status=needs_review') ? [flagged] : [SUMMARY];
+      return json({ documents, total: 1, has_more: false });
+    });
+    renderApp('/review', server.fetch);
+    expect(await screen.findByRole('columnheader', { name: 'Flagged for' })).toBeInTheDocument();
+    expect(screen.getByText('low confidence')).toBeInTheDocument();
+    expect(screen.getByText('values left out')).toBeInTheDocument();
+  });
+
+  it('shows no column of reasons when no document of the list is flagged', async () => {
+    renderApp('/documents', library().fetch);
+    expect(await screen.findByRole('link', { name: 'Listed bill' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Flagged for' })).toBeNull();
   });
 
   it('offers to keep only private documents in the list, not in a search', async () => {

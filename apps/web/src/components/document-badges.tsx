@@ -1,3 +1,4 @@
+import type { ReviewReason } from '@liasse/contract/domain';
 import type { DocumentSummary } from '@liasse/sdk';
 import { LockIcon } from 'lucide-react';
 import { statusLabel } from '../lib/format.ts';
@@ -24,4 +25,26 @@ export const PrivateBadge = () => (
     <LockIcon />
     private
   </Badge>
+);
+
+// Typed by the review reasons of the contract: a new reason fails the build here.
+const REASON_LABELS: Readonly<Record<ReviewReason, string>> = {
+  low_confidence: 'low confidence',
+  type_pending_extraction: 'values owed for a new type',
+  type_fallback: 'closest type',
+  type_untyped: 'no type',
+  reextraction_failed: 're-extraction failed',
+  flagged_at_settlement: 'older threshold',
+  rejected_values: 'values left out',
+};
+
+/** Why a document is flagged, one short badge per reason. */
+export const ReviewReasonBadges = ({ reasons }: { readonly reasons: readonly ReviewReason[] }) => (
+  <span className="flex flex-wrap gap-1">
+    {reasons.map((reason) => (
+      <Badge key={reason} variant="outline">
+        {REASON_LABELS[reason]}
+      </Badge>
+    ))}
+  </span>
 );

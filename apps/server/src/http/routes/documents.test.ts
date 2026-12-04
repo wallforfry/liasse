@@ -16,7 +16,7 @@ const uploaded = z.object({ id: z.string(), status: z.string(), duplicate: z.boo
 const failed = z.object({ error: z.looseObject({ code: z.string() }) });
 const view = z.looseObject({ id: z.string(), private: z.boolean() });
 const list = z.object({
-  documents: z.array(view),
+  documents: z.array(view.extend({ review_reasons: z.array(z.string()) })),
   total: z.number(),
   has_more: z.boolean(),
 });
@@ -258,12 +258,22 @@ describe('document routes', () => {
     );
 
     it('lists documents with the filters of the query string', async () => {
-      await harness.addDocument([], { status: 'needs_review', private: true });
+      await harness.addDocument([], {
+        status: 'needs_review',
+        private: true,
+        confidence: 0.5,
+        provenance: {
+          [PIPELINE_PROVENANCE_KEY]: {
+            extraction: { model: 'm', schema_version: 1, truncated: false, rejected_values: 1 },
+          },
+        },
+      });
       const review = list.parse(
         await (await harness.call('/documents?status=needs_review&private=only&limit=1')).json(),
       );
       expect(review.documents).toHaveLength(1);
       expect(review.documents[0]?.private).toBe(true);
+      expect(review.documents[0]?.review_reasons).toEqual(['low_confidence', 'rejected_values']);
       const hidden = list.parse(
         await (await harness.call('/documents?status=needs_review')).json(),
       );

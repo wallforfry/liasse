@@ -43,6 +43,8 @@ export {
   type DocumentCorrection,
   documentCorrectionSchema,
   type DocumentList,
+  type DocumentListItem,
+  documentListItemSchema,
   documentListSchema,
   type DocumentReclassification,
   documentReclassificationSchema,
@@ -112,6 +114,17 @@ export {
   upcomingOptionsSchema,
 } from './registry.ts';
 export { idSchema } from './id.ts';
+export {
+  type JobList,
+  jobListSchema,
+  type JobRetry,
+  jobRetrySchema,
+  type JobView,
+  jobViewSchema,
+  type ListJobsOptions,
+  listJobsOptionsSchema,
+  type ListJobsRequest,
+} from './jobs.ts';
 export {
   type GetSubjectInput,
   getSubjectInputSchema,

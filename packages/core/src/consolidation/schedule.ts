@@ -30,7 +30,10 @@ type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 // never both queue one.
 const LOCK = sql`SELECT pg_advisory_xact_lock(hashtext('liasse.consolidation-schedule'))`;
 
-const withScheduleLock = <Outcome>(db: Database, work: (tx: Transaction) => Promise<Outcome>) =>
+const withScheduleLock = <Outcome>(
+  db: Database | Transaction,
+  work: (tx: Transaction) => Promise<Outcome>,
+) =>
   db.transaction(async (tx) => {
     await tx.execute(LOCK);
     return work(tx);
@@ -112,7 +115,7 @@ export const queueBatchRunIfDue = (db: Database): Promise<boolean> =>
  * person wants it to see, and neither does a batch run waiting for a retry. Answers
  * whether it queued one.
  */
-export const queueManualRun = (db: Database): Promise<boolean> =>
+export const queueManualRun = (db: Database | Transaction): Promise<boolean> =>
   withScheduleLock(db, async (tx) => {
     const waiting = or(queued('manual'), and(queued('batch'), lte(jobs.runAfter, sql`now()`)));
     if ((await tx.$count(jobs, waiting)) > 0) return false;

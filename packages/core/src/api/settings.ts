@@ -8,6 +8,8 @@ import type {
 import type { Database } from '../db/client.ts';
 import { documents, isLiveDocument } from '../db/schema/documents.ts';
 import { StartupError } from '../domain/errors.ts';
+import { enqueue } from '../jobs/enqueue.ts';
+import { resettleFlaggedJob } from '../pipeline/resettle-flagged.ts';
 import { checkSettings } from '../settings/check.ts';
 import { sameEmbedder, settingsFromDraft, settingsViewOf } from '../settings/draft.ts';
 import { holdEmbedderExclusive } from '../settings/embedder-lock.ts';
@@ -107,7 +109,8 @@ export const prepareSettings = async (
  * Saves the whole document when `version` is still the stored one, and puts it in force
  * in the transaction of the write. The embedder cannot change once a live document exists:
  * its vectors are stored. Ingestion holds the embedder lock shared, so no document becomes
- * live between that count and the new parts in force.
+ * live between that count and the new parts in force. A change of the confidence threshold
+ * queues the settlement again of the documents flagged for review.
  */
 export const saveSettings = async (
   context: SettingsContext,
@@ -117,6 +120,9 @@ export const saveSettings = async (
   if ((stored?.version ?? 0) !== version) throw staleVersion();
   const settings = settingsCandidate(draft, stored?.keys ?? NO_KEYS);
   const embedderChanges = stored !== undefined && !sameEmbedder(stored.document, settings);
+  const thresholdChanges =
+    stored !== undefined &&
+    stored.document.pipeline.confidence_threshold !== settings.pipeline.confidence_threshold;
   const parts = await prepareSettings(context, settings, version + 1);
   const written = await context.db
     .transaction(async (tx) => {
@@ -129,6 +135,8 @@ export const saveSettings = async (
         { expectedVersion: version, settings },
       );
       if (row === undefined) throw staleVersion();
+      // Queued under the new version, so it runs with the new threshold in force.
+      if (thresholdChanges) await enqueue(tx, { kind: resettleFlaggedJob, payload: {} });
       parts.putInForce();
       return row;
     })

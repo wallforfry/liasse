@@ -117,7 +117,7 @@ const reviewedType = (type: TypeProvenance | undefined) =>
 // A document flagged by a rule or a threshold that no longer flags it, the threshold
 // having been changed since, still says it was flagged.
 const flagReasons = (
-  document: ReviewedDocument,
+  document: Pick<ReviewedDocument, 'confidence' | 'error'>,
   type: TypeProvenance | undefined,
   threshold: number,
 ): readonly ReviewReason[] => {
@@ -131,6 +131,24 @@ const flagReasons = (
 };
 
 /**
+ * Why a document is flagged, by the rule that settles a document and the current
+ * threshold: empty unless it is `needs_review`. The list of documents and the review of
+ * one both answer it.
+ */
+export const reviewReasons = (
+  document: Pick<ReviewedDocument, 'status' | 'confidence' | 'error' | 'provenance'>,
+  threshold: number,
+): readonly ReviewReason[] => {
+  if (document.status !== 'needs_review') return [];
+  const pipeline = readPipelineProvenance(document.provenance);
+  const rejected = pipeline.extraction?.rejected_values ?? 0;
+  return [
+    ...flagReasons(document, pipeline.type, threshold),
+    ...(rejected > 0 ? ['rejected_values' as const] : []),
+  ];
+};
+
+/**
  * Why a document is flagged, and how sure the pipeline is of its type and its values,
  * by the rule that settles a document and the current threshold. Only a document in
  * `needs_review` has reasons: on any other, the flag is not, or no longer, raised.
@@ -139,16 +157,9 @@ export const reviewDocument = (document: ReviewedDocument, threshold: number): D
   const pipeline = readPipelineProvenance(document.provenance);
   const rejected = pipeline.extraction?.rejected_values ?? 0;
   const rejections = pipeline.extraction?.rejections ?? [];
-  const reasons: readonly ReviewReason[] =
-    document.status === 'needs_review'
-      ? [
-          ...flagReasons(document, pipeline.type, threshold),
-          ...(rejected > 0 ? ['rejected_values' as const] : []),
-        ]
-      : [];
   return {
     threshold,
-    reasons: [...reasons],
+    reasons: [...reviewReasons(document, threshold)],
     rejected_values: rejected,
     rejections: [...rejections],
     type: reviewedType(pipeline.type),

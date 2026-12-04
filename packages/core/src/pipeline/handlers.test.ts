@@ -62,6 +62,7 @@ describe('the job handlers of the pipeline', () => {
       'reextract_document',
       'reclassify_document',
       'reindex_document',
+      'resettle_flagged_documents',
     ]);
     expect(processDocumentJob.maxAttempts).toBe(3);
     expect(reextractDocumentJob.maxAttempts).toBe(3);

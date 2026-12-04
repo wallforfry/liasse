@@ -4,8 +4,12 @@ import type { FakeReply } from './fake-oauth.ts';
 // Small pages, so that every listing of a test crosses a page boundary.
 const PAGE_SIZE = 2;
 
-/** A reply of the Drive API: JSON, or the bytes of a file. */
-export type DriveReply = FakeReply | { readonly status: 200; readonly bytes: Uint8Array };
+/** A reply of the Drive API: JSON, the bytes of a file, or none at all. */
+export type DriveReply =
+  | FakeReply
+  | { readonly status: 200; readonly bytes: Uint8Array }
+  | { readonly stalled: 'answer' | 'body' }
+  | { readonly headers: number; readonly then: 'close' | 'stall' };
 
 const page = <Entry>(entries: readonly Entry[], token: string | null) => {
   const start = token === null ? 0 : Number(token);
@@ -71,6 +75,8 @@ export const driveReply = (drive: FakeDriveState, url: URL): DriveReply => {
       body: { error: { code: status, message: 'Synthetic refusal.', errors: [{ reason }] } },
     };
   }
+  if (download && file.stalled === true) return { stalled: 'answer' };
+  if (!download && file.bodyStalled === true) return { stalled: 'body' };
   if (download) {
     return { status: 200, bytes: file.bytes ?? new Uint8Array() };
   }

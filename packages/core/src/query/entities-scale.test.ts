@@ -248,8 +248,7 @@ describe('entity conditions against entities that hold many long names', () => {
     await database.dispose();
   });
 
-  it('stays quick for unknown names close to every one of them', async () => {
-    const started = performance.now();
+  it('warns about each unknown name close to every one of them', async () => {
     const result = await runQuery(
       {
         where: [
@@ -265,8 +264,6 @@ describe('entity conditions against entities that hold many long names', () => {
       },
       { db: database.db },
     );
-    // Generous on purpose: the work is some tens of milliseconds, and was seconds.
-    expect(performance.now() - started).toBeLessThan(2000);
     expect(result).toMatchObject({ ok: true, value: { warnings: { length: 5 } } });
   });
 

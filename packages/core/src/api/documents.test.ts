@@ -395,6 +395,31 @@ describe('documents of the API', () => {
       expect(everything.documents.some((document) => document.status !== 'indexed')).toBe(true);
     });
 
+    it('says why each document is flagged, by the threshold of the context', async () => {
+      // Private, so the other lists of the corpus do not count it.
+      const { id } = await insertSyntheticDocument(harness.database.db, {
+        status: 'needs_review',
+        private: true,
+        confidence: 0.5,
+        provenance: {
+          '@pipeline': {
+            extraction: { model: 'fake', schema_version: 1, truncated: false, rejected_values: 2 },
+          },
+        },
+      });
+      const reasonsOf = async (confidenceThreshold: number) => {
+        const { documents: rows } = await listDocuments(
+          { ...harness.context, confidenceThreshold },
+          { status: 'needs_review', private: 'only', limit: 200 },
+        );
+        return rows.find((document) => document.id === id)?.review_reasons;
+      };
+      expect(await reasonsOf(0.7)).toEqual(['low_confidence', 'rejected_values']);
+      expect(await reasonsOf(0.4)).toEqual(['flagged_at_settlement', 'rejected_values']);
+      const { documents: indexed } = await listed({ status: 'indexed' });
+      expect(indexed.every(({ review_reasons }) => review_reasons.length === 0)).toBe(true);
+    });
+
     it('leaves private documents out unless they are asked for', async () => {
       const titles = async (privacy: 'exclude' | 'include' | 'only') =>
         (await listed({ type: 'property_tax_notice', private: privacy })).documents.map(
