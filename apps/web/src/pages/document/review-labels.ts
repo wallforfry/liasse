@@ -10,9 +10,9 @@ import { plural } from '../../lib/format.ts';
 import {
   confidenceLabel,
   extractedAgain,
+  readReview,
   type ReviewDraft,
   reviewedValues,
-  valueKey,
 } from './review.ts';
 
 type Rejection = DocumentReview['rejections'][number];
@@ -107,24 +107,31 @@ const listed = (parts: readonly string[]): string =>
     ? parts.join('')
     : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1] ?? ''}`;
 
-/** What submitting the review will do, in one sentence; null when it asks for the type again. */
+/**
+ * What submitting the review will do, in one sentence, read from the correction it sends:
+ * the confirmed values are accepted, a null clears a value and any other value changes it.
+ * Null when it asks for the type again, or when the review cannot be sent as it stands.
+ */
 export const reviewSummary = (
   draft: ReviewDraft,
   document: DocumentView,
   review: DocumentReview,
 ): string | null => {
   if (draft.reanalysis !== null) return null;
-  const type = draft.type.trim();
-  if (type === '') return null;
-  const decided = reviewedValues(review).filter((value) => !extractedAgain(value, draft, document));
-  const kinds = decided.map((value) => draft.decisions[valueKey(value)]?.kind ?? 'accept');
-  const count = (kind: string) => kinds.filter((each) => each === kind).length;
-  const again = reviewedValues(review).length - decided.length;
+  const reading = readReview(draft, document, review);
+  if (!reading.ok) return null;
+  const { type, confirm = {}, core = {}, fields = {} } = reading.correction;
+  if (type === undefined) return null;
+  const set = [...Object.values(core), ...Object.values(fields)];
+  const cleared = set.filter((value) => value === null).length;
+  const again = reviewedValues(review).filter((value) =>
+    extractedAgain(value, draft, document),
+  ).length;
   const parts = [
     type === document.type ? `keeps the type ${type}` : `sets the type to ${type}`,
-    ...counted(count('accept'), 'accepts'),
-    ...counted(count('reject'), 'clears'),
-    ...counted(count('edit'), 'changes'),
+    ...counted(Object.keys(confirm).length, 'accepts'),
+    ...counted(cleared, 'clears'),
+    ...counted(set.length - cleared, 'changes'),
     ...(again === 0 ? [] : [`leaves ${plural(again, 'value')} to be extracted again`]),
   ];
   return `Submitting ${listed(parts)}.`;

@@ -8,6 +8,7 @@ import {
   valueKindLabel,
   weakPoints,
 } from './review-labels.ts';
+import type { ReviewDraft } from './review.ts';
 
 const value = (name: string, section: 'core' | 'fields', confidence: number | null) => ({
   section,
@@ -128,5 +129,22 @@ describe('the labels of a review', () => {
       'Submitting sets the type to water_bill, clears 1 value and leaves 1 value to be extracted again.',
     );
     expect(reviewSummary({ ...draft, reanalysis: '' }, document, REVIEW)).toBeNull();
+  });
+
+  it('sums up the correction the review sends, and nothing while it cannot be sent', () => {
+    const document = asDocument(DOCUMENT);
+    const edited = (text: string): ReviewDraft => ({
+      type: 'energy_bill',
+      reanalysis: null,
+      decisions: { 'core.due_date': { kind: 'edit', text } },
+    });
+    expect(reviewSummary(edited('"2026-12-01"'), document, REVIEW)).toBe(
+      'Submitting keeps the type energy_bill, accepts 1 value and changes 1 value.',
+    );
+    expect(reviewSummary(edited('null'), document, REVIEW)).toBe(
+      'Submitting keeps the type energy_bill, accepts 1 value and clears 1 value.',
+    );
+    expect(reviewSummary(edited('not JSON'), document, REVIEW)).toBeNull();
+    expect(reviewSummary({ ...edited('"2026-12-01"'), type: ' ' }, document, REVIEW)).toBeNull();
   });
 });
