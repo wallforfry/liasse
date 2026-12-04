@@ -446,20 +446,39 @@ describe('the tools', () => {
 
   describe('list_documents', () => {
     const page = z.object({
-      documents: z.array(z.object({ id: z.string(), status: z.string(), private: z.boolean() })),
+      documents: z.array(
+        z.object({
+          id: z.string(),
+          status: z.string(),
+          private: z.boolean(),
+          review_reasons: z.array(z.string()),
+        }),
+      ),
       total: z.number(),
       has_more: z.boolean(),
     });
     const listOf = async (args: Readonly<Record<string, unknown>>) =>
       page.parse((await callTool(client, 'list_documents', args)).body);
 
-    it('lists the documents flagged for review, private ones only when asked for', async () => {
-      const flagged = await harness.addDocument([], { status: 'needs_review' });
+    it('lists the documents flagged for review and why, private ones only when asked for', async () => {
+      const flagged = await harness.addDocument([], {
+        status: 'needs_review',
+        confidence: 0.5,
+        provenance: {
+          '@pipeline': {
+            extraction: { model: 'fake', schema_version: 1, truncated: false, rejected_values: 1 },
+          },
+        },
+      });
       const hidden = await harness.addDocument([], { status: 'needs_review', private: true });
       const queue = await listOf({ status: 'needs_review' });
       expect(queue.documents.map(({ status }) => status)).not.toContain('indexed');
       expect(queue.documents.map(({ id }) => id)).toContain(flagged);
       expect(queue.documents.map(({ id }) => id)).not.toContain(hidden);
+      expect(queue.documents.find(({ id }) => id === flagged)?.review_reasons).toEqual([
+        'low_confidence',
+        'rejected_values',
+      ]);
       const all = await listOf({ status: 'needs_review', private: 'include' });
       expect(all.documents.map(({ id }) => id)).toEqual(expect.arrayContaining([flagged, hidden]));
       expect(all.total).toBe(queue.total + 1);

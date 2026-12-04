@@ -19,6 +19,7 @@ const summary = (id: string, title: string, status: string) => ({
   core: {},
   ingested_at: '2026-11-01T09:00:00.000Z',
   updated_at: '2026-11-01T09:00:00.000Z',
+  review_reasons: [],
 });
 
 const FAILED = summary('doc_synthetic_failed', 'Failed bill', 'failed');

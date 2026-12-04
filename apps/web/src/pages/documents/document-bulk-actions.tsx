@@ -1,4 +1,4 @@
-import type { DocumentSummary } from '@liasse/sdk';
+import type { DocumentListItem } from '@liasse/sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { CheckCheckIcon, RotateCwIcon, Trash2Icon } from 'lucide-react';
 import { useClient } from '../../api/session.ts';
@@ -11,7 +11,7 @@ import { acceptReview } from '../document/accept-review.ts';
  * What can be done to several documents of the list at once. An action that applies to
  * documents of one status only is offered while the selection holds one.
  */
-export const DocumentBulkActions = ({ rows, clear }: BulkActionsProps<DocumentSummary>) => {
+export const DocumentBulkActions = ({ rows, clear }: BulkActionsProps<DocumentListItem>) => {
   const client = useClient();
   const queryClient = useQueryClient();
   const toReview = rows.filter(({ status }) => status === 'needs_review');
