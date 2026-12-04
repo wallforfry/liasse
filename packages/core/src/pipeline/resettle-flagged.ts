@@ -29,10 +29,9 @@ interface FlaggedRow {
   readonly provenance: Readonly<Record<string, unknown>>;
 }
 
-// A confidence owed by an extraction, or a re-extraction that failed, keeps the flag
-// whatever the threshold: only the rule of the confidence and the type moves with it.
+// A re-extraction that failed keeps the flag whatever the threshold; `settledStatus` keeps
+// the one of a confidence owed by an extraction.
 const settlesNow = ({ confidence, error, provenance }: FlaggedRow, threshold: number): boolean =>
-  confidence !== null &&
   error !== DOCUMENT_JOB_FAILURE_CODES.reextraction &&
   settledStatus(confidence, readPipelineProvenance(provenance).type, threshold) === 'indexed';
 
