@@ -93,9 +93,13 @@ describe('saveSettings', () => {
   it('queues the settlement again of the flagged documents when the threshold changes', async () => {
     await seed();
     const resettlements = async () =>
-      (await harness.database.db.select({ kind: jobs.kind }).from(jobs)).filter(
-        ({ kind }) => kind === 'resettle_flagged_documents',
-      ).length;
+      (
+        await harness.database.db
+          .select({ kind: jobs.kind, settingsVersion: jobs.settingsVersion })
+          .from(jobs)
+      )
+        .filter(({ kind }) => kind === 'resettle_flagged_documents')
+        .map(({ settingsVersion }) => settingsVersion);
     const save = (version: number, threshold: number) =>
       saveSettings(
         contextOf(),
@@ -105,11 +109,12 @@ describe('saveSettings', () => {
         }),
       );
     await save(1, 0.7);
-    expect(await resettlements()).toBe(0);
-    await save(2, 0.5);
-    expect(await resettlements()).toBe(1);
+    expect(await resettlements()).toEqual([]);
+    // Under the version the save wrote: a process still on the old one defers the job.
+    const { version } = await save(2, 0.5);
+    expect(await resettlements()).toEqual([version]);
     await save(3, 0.5);
-    expect(await resettlements()).toBe(1);
+    expect(await resettlements()).toEqual([version]);
   });
 
   it('discards what it prepared when the write fails, so the next save goes through', async () => {
