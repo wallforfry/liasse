@@ -19,8 +19,6 @@ import { readSource } from '../sources/store.ts';
 import { ApiError } from './errors.ts';
 import type { SourcesContext } from './sources.ts';
 
-const EXCHANGE_TIMEOUT_MS = 30_000;
-
 /**
  * The consent page of Google for a Drive source, for the signed-in session `sessionId`:
  * read-only access to Drive, offline, with PKCE. Rejects with `source_not_found`,
@@ -99,13 +97,10 @@ const exchangeCode = (
   client: GoogleClient,
   code: string,
   codeVerifier: string,
+  signal: AbortSignal,
 ): Promise<Grant | undefined> =>
   google.oauth
-    .exchange(
-      client,
-      { code, codeVerifier, redirectUri: google.redirectUri },
-      AbortSignal.timeout(EXCHANGE_TIMEOUT_MS),
-    )
+    .exchange(client, { code, codeVerifier, redirectUri: google.redirectUri }, signal)
     .catch((error: unknown) => {
       if (error instanceof GoogleAuthorizationError) return undefined;
       if (error instanceof SourceUnavailableError) {
@@ -122,12 +117,14 @@ const exchangeCode = (
  * then runs at once if enabled. A `state` this session did not start, or one older than ten
  * minutes, binds nothing. The person may untick the read access on the consent page: a grant
  * without it is refused, and revoked unless another Drive source holds a token. Rejects with
- * `source_unavailable` when Google failed or did not answer the exchange of the code.
+ * `source_unavailable` when Google failed or did not answer the exchange of the code. The
+ * exchange is bounded by the OAuth client; `signal` is the caller's own, such as the request.
  */
 export const completeGoogleConsent = async (
   { db, secrets, connectors, google }: SourcesContext,
   answer: GoogleConsentAnswer,
   sessionId: string,
+  signal: AbortSignal = new AbortController().signal,
 ): Promise<GoogleConsentResult> => {
   const request =
     answer.state === undefined ? undefined : openConsentState(secrets, answer.state, sessionId);
@@ -143,7 +140,7 @@ export const completeGoogleConsent = async (
   // deletion revokes the grant would end with it.
   return db.transaction(async (tx): Promise<GoogleConsentResult> => {
     await lockDriveGrant(tx);
-    const grant = await exchangeCode(google, client, code, verifier);
+    const grant = await exchangeCode(google, client, code, verifier, signal);
     if (grant === undefined) return { outcome: 'refused', source_id: sourceId };
     if (!grant.scopes.includes(DRIVE_READONLY_SCOPE)) {
       await forgetDriveToken(tx, connectors, grant.refreshToken);

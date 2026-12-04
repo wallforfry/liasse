@@ -101,6 +101,11 @@ export const googleConsentRoutes = ({ sources, signedIn }: GoogleConsentRouteDep
       valid('json', googleConsentAnswerSchema),
       async (context) =>
         context.json(
-          await completeGoogleConsent(sources, context.req.valid('json'), context.get('sessionId')),
+          await completeGoogleConsent(
+            sources,
+            context.req.valid('json'),
+            context.get('sessionId'),
+            context.req.raw.signal,
+          ),
         ),
     );

@@ -28,13 +28,16 @@ const accessSchema = z.object({
   expires_in: z.number().positive(),
 });
 
-const withTimeout = (signal: AbortSignal): AbortSignal =>
-  AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]);
+const withTimeout = (signal: AbortSignal, timeoutMs: number): AbortSignal =>
+  AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
 
+// `signal` is the caller's own: the bound of the request is added here, and only an abort
+// of the caller is passed on as such.
 const postForm = async (
   url: string,
   form: Readonly<Record<string, string>>,
   signal: AbortSignal,
+  timeoutMs: number,
 ): Promise<unknown> => {
   const response = await fetchUpstream(
     TOKEN_ENDPOINT,
@@ -43,7 +46,7 @@ const postForm = async (
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
       body: new URLSearchParams(form),
-      signal: withTimeout(signal),
+      signal: withTimeout(signal, timeoutMs),
     },
     signal,
   );
@@ -66,8 +69,16 @@ interface CachedToken {
 const cacheKey = (client: GoogleClient, refreshToken: string): string =>
   createHash('sha256').update(client.clientId).update('\0').update(refreshToken).digest('hex');
 
+export interface GoogleOAuthOptions {
+  /** How long a request waits for Google, apart from the signal of its caller. */
+  readonly timeoutMs?: number;
+}
+
 /** The OAuth client of Google on `fetch`. */
-export const createGoogleOAuth = (endpoints: GoogleEndpoints): GoogleOAuth => {
+export const createGoogleOAuth = (
+  endpoints: GoogleEndpoints,
+  { timeoutMs = REQUEST_TIMEOUT_MS }: GoogleOAuthOptions = {},
+): GoogleOAuth => {
   const tokens = new Map<string, CachedToken>();
   return {
     consentUrl: ({ clientId, redirectUri, scope, state, codeChallenge }) => {
@@ -99,6 +110,7 @@ export const createGoogleOAuth = (endpoints: GoogleEndpoints): GoogleOAuth => {
             client_secret: client.clientSecret,
           },
           signal,
+          timeoutMs,
         ),
       );
       if (grant.refresh_token === undefined) {
@@ -120,6 +132,7 @@ export const createGoogleOAuth = (endpoints: GoogleEndpoints): GoogleOAuth => {
             client_secret: client.clientSecret,
           },
           signal,
+          timeoutMs,
         ),
       );
       tokens.set(key, {
@@ -133,7 +146,7 @@ export const createGoogleOAuth = (endpoints: GoogleEndpoints): GoogleOAuth => {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ token }),
-        signal: withTimeout(signal),
+        signal: withTimeout(signal, timeoutMs),
       });
       await response.body?.cancel();
       // 400 `invalid_token`: already revoked, or expired.

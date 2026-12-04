@@ -8,7 +8,11 @@ import {
 } from '../ingest/document-file.ts';
 import { syntheticPdf } from '../testing/synthetic-files.ts';
 import { SourceCredentialsError, SourceUnavailableError } from './connector.ts';
+import { createSourceFiles } from './files.ts';
+import { createDriveConnector } from './gdrive/connector.ts';
 import { createDriveHarness, type DriveHarness } from './gdrive/gdrive.test-helper.ts';
+import { storedGoogleClient } from './google/client.ts';
+import { createGoogleOAuth } from './google/oauth-client.ts';
 import { openSourceSecret } from './secret.ts';
 import { storedSource, TEST_SECRETS } from './sources.test-helper.ts';
 
@@ -83,6 +87,28 @@ describe('the file of a document kept at its source', () => {
       body: new URLSearchParams({ token: token.state === 'set' ? token.value : '' }),
     });
     await expect((await fileOf(id)).stream()).rejects.toBeInstanceOf(SourceCredentialsError);
+  });
+
+  it('is out of reach, transiently, while Google gives no access token in time', async () => {
+    const { id } = await ingested();
+    const { db } = harness.ingest.database;
+    const { endpoints } = harness.google;
+    // A fresh client, whose cache holds no access token, with a short bound.
+    const gdrive = createDriveConnector({
+      oauth: createGoogleOAuth(endpoints, { timeoutMs: 200 }),
+      client: storedGoogleClient(db, TEST_SECRETS),
+      drive: endpoints.drive,
+    });
+    const sourceFiles = createSourceFiles({
+      db,
+      secrets: TEST_SECRETS,
+      connectors: { ...harness.deps().connectors, gdrive },
+    });
+    harness.google.stallToken();
+    const file = await getDocumentFile({ ...harness.ingest.deps, sourceFiles }, id);
+    await expect(file?.stream(new AbortController().signal)).rejects.toBeInstanceOf(
+      SourceUnavailableError,
+    );
   });
 
   it('is out of reach, transiently, while Drive fails to answer', async () => {

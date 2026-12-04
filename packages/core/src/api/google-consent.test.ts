@@ -5,6 +5,7 @@ import { jobs } from '../db/schema/jobs.ts';
 import { settings as settingsTable } from '../db/schema/settings.ts';
 import { ingestionSources } from '../db/schema/sources.ts';
 import { createDriveHarness, type DriveHarness } from '../sources/gdrive/gdrive.test-helper.ts';
+import { createGoogleOAuth } from '../sources/google/oauth-client.ts';
 import { openSourceSecret } from '../sources/secret.ts';
 import { syntheticPdf } from '../testing/synthetic-files.ts';
 import {
@@ -166,6 +167,25 @@ describe('the consent of Google for a Drive source', () => {
     const { url } = await startGoogleConsent(unreachable, id, SESSION);
     await expect(
       completeGoogleConsent(unreachable, harness.google.consent(url), SESSION),
+    ).rejects.toMatchObject({ code: 'source_unavailable' });
+    expect((await tokenOf(id)).state).toBe('unset');
+  });
+
+  it('answers unavailable when Google gives no answer to the exchange in time', async () => {
+    const id = await unconnected();
+    const context = harness.context();
+    // A short bound, so that the test waits for the time out of the request itself.
+    const impatient = {
+      ...context,
+      google: {
+        ...context.google,
+        oauth: createGoogleOAuth(harness.google.endpoints, { timeoutMs: 200 }),
+      },
+    };
+    const { url } = await startGoogleConsent(impatient, id, SESSION);
+    harness.google.stallToken();
+    await expect(
+      completeGoogleConsent(impatient, harness.google.consent(url), SESSION),
     ).rejects.toMatchObject({ code: 'source_unavailable' });
     expect((await tokenOf(id)).state).toBe('unset');
   });
