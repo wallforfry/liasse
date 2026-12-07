@@ -31,11 +31,13 @@
 ### Task 1: Package, page table and link resolver
 
 **Files:**
+
 - Create: `site/package.json`, `site/tsconfig.json`, `site/vitest.config.ts`
 - Create: `site/src/pages.ts`, `site/src/links.ts`, `site/src/links.test.ts`
 - Modify: `pnpm-workspace.yaml` (add `site`), `vitest.config.ts` (add `site` to `projects`), `package.json` (scripts `site:dev`, `site:build`)
 
 **Interfaces:**
+
 - Produces: `PAGES: readonly Page[]` with `Page = { source: string; route: string; title: string; linkBase?: string }` (`route` is the VitePress rewrite target, such as `deployment.md`; `linkBase` the directory relative links resolve from when it is not the source's own).
 - Produces: `LINK_TARGETS: ReadonlyMap<string, string>`, repository path to site path (`docs/deployment.md` to `/deployment`, `README.md` to `/`).
 - Produces: `resolveLink(href: string, from: string, isDirectory: (path: string) => boolean): string | undefined` in `links.ts`. `from` is the directory links resolve from; returns the new href, or `undefined` to leave it.
@@ -49,12 +51,14 @@
 ### Task 2: VitePress configuration and landing page
 
 **Files:**
+
 - Create: `site/src/markdown-links.ts` (markdown-it plugin), `site/src/markdown-links.test.ts`
 - Create: `site/src/sources.ts` (`unpublishedMarkdown(root: string): string[]`, from `git ls-files --cached --others --exclude-standard '*.md'` minus `PAGES`)
 - Create: `site/.vitepress/config.ts`, `site/index.md`
 - Modify: `README.md` (a `landing` region from the status line to the end), `.gitignore`, `.prettierignore`, `.oxlintrc.json` (ignore `site/.vitepress/cache` and `site/.vitepress/dist`)
 
 **Interfaces:**
+
 - Consumes: `PAGES`, `LINK_TARGETS`, `resolveLink`.
 - Produces: `linkRewrite(md: MarkdownIt): void`, a core rule after `inline` that reads the source path from `env.relativePath` and rewrites the `href` of every `link_open` token.
 
@@ -67,6 +71,7 @@
 ### Task 3: Deployment workflow and repository docs
 
 **Files:**
+
 - Create: `.github/workflows/pages.yml`
 - Modify: `AGENTS.md` (Layout: `site/`; Commands: `pnpm site:dev`, `pnpm site:build`), `README.md` (site link under the title)
 
