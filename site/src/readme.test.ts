@@ -1,0 +1,53 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { landingOf } from './readme.ts';
+
+const README = [
+  '# Liasse',
+  '',
+  '[Website](https://example.com)',
+  '',
+  '**Short pitch.** Longer pitch, with _emphasis_.',
+  '',
+  '## Why',
+  '',
+  'Lead sentence.',
+  '',
+  '- **First.** One thing.',
+  '- **Second point.** Another, _quoted_ thing.',
+  '',
+  '## Next',
+  '',
+  '- **Not a feature.** Elsewhere.',
+].join('\n');
+
+describe('landingOf', () => {
+  it('reads the pitch and the reasons of the README', () => {
+    expect(landingOf(README)).toEqual({
+      text: 'Short pitch.',
+      tagline: 'Longer pitch, with _emphasis_.',
+      reasons: [
+        { title: 'First', details: 'One thing.' },
+        { title: 'Second point', details: 'Another, _quoted_ thing.' },
+      ],
+    });
+  });
+
+  it('refuses a README without its pitch', () => {
+    expect(() => landingOf(README.replace('**Short pitch.**', 'Short pitch.'))).toThrow(
+      'README.md has no paragraph that opens with a bold pitch',
+    );
+  });
+
+  it('refuses a README without reasons under Why', () => {
+    expect(() => landingOf(README.replace('## Why', '## Because'))).toThrow(
+      'README.md has no bold list items under "## Why"',
+    );
+  });
+
+  it('reads the README of the repository', () => {
+    const landing = landingOf(readFileSync(new URL('../../README.md', import.meta.url), 'utf8'));
+    expect(landing.text).toBe('Lightweight, agent-first document management.');
+    expect(landing.reasons.map((reason) => reason.title)).toContain('Agent first');
+  });
+});
