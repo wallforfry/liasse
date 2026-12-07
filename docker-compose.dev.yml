@@ -64,7 +64,7 @@ services:
 
   # S3-compatible server for the tests of the s3 storage driver.
   s3:
-    image: rustfs/rustfs:1.0.6
+    image: rustfs/rustfs:1.0.7
     environment:
       RUSTFS_ACCESS_KEY: liasse
       RUSTFS_SECRET_KEY: liasse-secret
@@ -101,7 +101,7 @@ services:
   # `pnpm db:up`: BM25 is optional, and the tests of `pnpm test` run on `postgres-test`.
   # Started alone by `pnpm db:up:paradedb`; its databases have pg_search through template1.
   paradedb:
-    image: paradedb/paradedb:v0.27.0-pg16
+    image: paradedb/paradedb:v0.27.1-pg16
     profiles: ['paradedb']
     # The postmaster must not be PID 1, as for `postgres` above.
     init: true
