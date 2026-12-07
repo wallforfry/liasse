@@ -1,5 +1,7 @@
 # Project site Implementation Plan
 
+> **Superseded in part:** review moved the build of the site into a `Site` job of CI, required through `Checks`, and dropped the path filter; `pages.yml` only deploys. The design doc describes the result.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A VitePress site on GitHub Pages that renders the user documentation of the repository where it lives, behind a landing page.
