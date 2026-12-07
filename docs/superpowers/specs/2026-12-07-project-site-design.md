@@ -9,7 +9,7 @@ Liasse has no public page beyond its GitHub repository. A site at `https://wallf
 - A landing page: a short hero (name, one-line tagline, links to "Get started" and GitHub), then the body of `README.md` from `## Why` on.
 - The user documentation as pages, rendered from the Markdown files where they already live: `README.md`, `docs/deployment.md`, `docs/spec.md`, `eval/README.md`, `packages/sdk/README.md`, `CONTRIBUTING.md`.
 - Local full-text search, navigation and a sidebar.
-- Built on every pull request that touches its sources, deployed on every push to `main`.
+- Built on every pull request and every push to `main`, deployed on every push to `main`.
 
 ## Non-goals
 
@@ -36,7 +36,7 @@ Liasse has no public page beyond its GitHub repository. A site at `https://wallf
 - **Links.** A relative link between two published files resolves to the page of its target. A relative link to any other file of the repository (`.env.example`, `docker-compose.yml`, `examples/`, a design spec) is rewritten to its URL on GitHub at `main` (`blob` for a file, `tree` for a directory). The rewrite is a small markdown-it plugin with its own unit tests.
 - **Logo and favicon.** `apps/web/public/favicon.svg`, referenced, not copied.
 - **Scripts.** `pnpm site:dev` and `pnpm site:build` at the root. The package has no `build` script, so `pnpm build` and the four CI jobs stay as they are.
-- **Workflow.** `.github/workflows/pages.yml`. On a pull request that touches `**/*.md`, `site/**`, `pnpm-lock.yaml` or the workflow itself: build only, which catches a dead link that a Markdown-only pull request would otherwise merge. On a push to `main` with the same paths, and on `workflow_dispatch`: build, then deploy with `actions/upload-pages-artifact` and `actions/deploy-pages` (`pages: write`, `id-token: write`).
+- **Workflow.** A `Site` job in `.github/workflows/ci.yml` builds the site on every pull request and push to `main`, Markdown-only ones included, and the `Checks` job that the ruleset of `main` requires needs it: the build fails on a link to any missing file, so any change can break it. `.github/workflows/pages.yml`, on a push to `main` and on `workflow_dispatch`, builds again and deploys with `actions/upload-pages-artifact` and `actions/deploy-pages` (`pages: write`, `id-token: write`).
 - **Repository setting.** GitHub Pages must use "GitHub Actions" as its source. This is a repository setting, changed by the owner, not by the workflow.
 - **Docs of the repository.** `AGENTS.md` gets `site/` in Layout and the two scripts in Commands; `README.md` links the site under its title.
 

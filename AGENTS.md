@@ -36,7 +36,7 @@ Node 22.12 or later on the 22 line, 24.22.3 or later on the 24 line, or 26.5.1 o
 | `pnpm site:dev`                                    | Serve the project site from source, on VitePress                            |
 | `pnpm site:build`                                  | Build the project site into `site/.vitepress/dist`                          |
 
-Before pushing, `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` must all pass. CI runs the same four, plus commitlint and a `Signed-off-by` check on every commit of the pull request. A pull request that changes Markdown files only runs commitlint, the sign-off check, the tests of the release scripts and `prettier --check .`, and builds no Docker image.
+Before pushing, `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` must all pass. CI runs the same four, plus commitlint and a `Signed-off-by` check on every commit of the pull request. A pull request that changes Markdown files only runs commitlint, the sign-off check, the tests of the release scripts, `prettier --check .` and the build of the project site, and builds no Docker image.
 
 ## Layout
 
@@ -47,7 +47,7 @@ Before pushing, `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` must
 - `packages/mcp` (`@liasse/mcp`): the MCP server.
 - `packages/sdk` (`@liasse/sdk`): the TypeScript client. It depends on `@liasse/contract` and `zod` only.
 - `eval` (`@liasse/eval`, private): the public evaluation set. A synthetic corpus of 50 documents with its ground truth, 20 reference questions, the generator that writes them, the scoring functions and the regression harness, which runs the server of `@liasse/server/runtime` on a throwaway database; see [`eval/README.md`](eval/README.md). Nothing of the application depends on it.
-- `site` (`@liasse/site`, private): the project site on GitHub Pages, built by VitePress from the Markdown files where they live. `src/pages.ts` names every published file and its route, and no other Markdown file is published; a relative link resolves to the route of a published file, or to the file on GitHub. The landing page includes the `landing` region of `README.md`. `.github/workflows/pages.yml` builds it on every pull request that touches Markdown, and deploys it from `main`. It has no `build` script, so `pnpm build` leaves it out.
+- `site` (`@liasse/site`, private): the project site on GitHub Pages, built by VitePress from the Markdown files where they live. `src/pages.ts` names every published file and its route, and no other Markdown file is published; a relative link resolves to the route of a published file, or to the file on GitHub. The landing page includes the `landing` region of `README.md`. The `Site` job of CI builds it on every pull request and push to `main`, Markdown-only ones included, and `Checks` requires it; `.github/workflows/pages.yml` deploys it from `main`. It has no `build` script, so `pnpm build` leaves it out.
 - `lint/`: the JavaScript plugin that `.oxlintrc.json` loads, for the rules Oxlint does not have.
 - `docs/spec.md`: the design.
 

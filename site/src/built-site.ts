@@ -25,7 +25,11 @@ const EXPECTATIONS: readonly Expectation[] = [
     what: 'the README on the landing page',
     holds: contains('index.html', 'id="start-in-5-minutes"'),
   },
+  { what: 'the hero image', holds: contains('index.html', 'class="VPImage image-src"') },
+  { what: 'the favicon link', holds: contains('index.html', 'rel="icon"') },
   { what: 'the sidebar', holds: contains('deployment.html', 'class="VPSidebar"') },
+  { what: 'the nav bar links', holds: contains('deployment.html', 'VPNavBarMenuLink') },
+  { what: 'the header logo', holds: contains('deployment.html', 'class="VPImage logo"') },
   {
     what: 'the local search index',
     holds: (outDir) =>

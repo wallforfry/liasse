@@ -1,10 +1,7 @@
 name: Pages
 
-# The site renders the Markdown files of the repository and fails on a link to any file missing
-# from it, so any change can break it: no path filter. A pull request that changes Markdown only
-# skips the build of CI, and this workflow is what builds the site for it.
+# Deploys the project site from main. The `Site` job of CI builds it on every pull request.
 on:
-  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
@@ -13,12 +10,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   build:
     name: Build the site
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -29,14 +27,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter @liasse/site
       - run: pnpm site:build
-      - if: github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site/.vitepress/dist
 
   deploy:
     name: Deploy the site
-    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:

@@ -5,8 +5,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { builtSiteGaps } from './built-site.ts';
 
 const COMPLETE: Readonly<Record<string, string>> = {
-  'index.html': '<div class="VPHero has-image"></div><h2 id="start-in-5-minutes">Start</h2>',
-  'deployment.html': '<aside class="VPSidebar"></aside>',
+  'index.html':
+    '<link rel="icon"><div class="VPHero has-image"><img class="VPImage image-src"></div>' +
+    '<h2 id="start-in-5-minutes">Start</h2>',
+  'deployment.html':
+    '<img class="VPImage logo"><a class="VPNavBarMenuLink"></a><aside class="VPSidebar"></aside>',
   'spec.html': '',
   'sdk.html': '',
   'eval.html': '',
@@ -49,16 +52,20 @@ describe('builtSiteGaps', () => {
     ).toEqual(['the page spec.html', 'the local search index', 'the favicon']);
   });
 
-  it('names a landing page without its hero or the README', () => {
+  it('names a landing page without its hero, the README, the hero image or the favicon link', () => {
     expect(builtSiteGaps(siteWith({ ...COMPLETE, 'index.html': '<p>Liasse</p>' }))).toEqual([
       'the hero of the landing page',
       'the README on the landing page',
+      'the hero image',
+      'the favicon link',
     ]);
   });
 
-  it('names a page without the sidebar', () => {
+  it('names a page without the sidebar, the nav bar links or the header logo', () => {
     expect(builtSiteGaps(siteWith({ ...COMPLETE, 'deployment.html': '<p></p>' }))).toEqual([
       'the sidebar',
+      'the nav bar links',
+      'the header logo',
     ]);
   });
 });
