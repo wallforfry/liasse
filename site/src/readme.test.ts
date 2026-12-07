@@ -73,6 +73,9 @@ describe('landingOf', () => {
     expect(() =>
       landingOf(README.replace('One thing.', 'One thing.\n<!-- note --> Visible text.')),
     ).toThrow('an indented continuation of one: <!-- note --> Visible text.');
+    expect(() =>
+      landingOf(README.replace('One thing.', 'One thing.\n<!-- a --> Visible text. <!-- b -->')),
+    ).toThrow('an indented continuation of one: <!-- a --> Visible text. <!-- b -->');
   });
 
   it('refuses a Why without its lead paragraph', () => {

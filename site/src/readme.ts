@@ -20,7 +20,7 @@ export interface Landing {
 const PITCH = /^\*\*(?<text>[^*]+)\*\*\s+(?<tagline>.+)$/;
 const REASON = /^- \*\*(?<title>[^*]+?)\.\*\*\s+(?<details>.+)$/;
 const ITEM = '- ';
-const COMMENT = /^<!--.*-->\s*$/;
+const COMMENT = /^<!--(?:(?!-->).)*-->\s*$/;
 const NESTED_ITEM = /^\s+(?:[-*+]|\d+[.)])\s/;
 
 const whySection = (lines: readonly string[]): readonly string[] => {
