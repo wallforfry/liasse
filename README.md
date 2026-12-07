@@ -7,7 +7,7 @@
 <!-- #region status -->
 
 > [!NOTE]
-> **Status:** early, before 1.0; the first release is [v0.1.0](https://github.com/wallforfry/liasse/releases/tag/v0.1.0). Ingestion, classification and extraction, the evolving type registry, consolidation, the knowledge layer, hybrid search, the REST API, MCP, the TypeScript SDK and the web UI are in place. The design is in [`docs/spec.md`](docs/spec.md).
+> **Status:** before 1.0. A minor release can still change the REST API, the MCP tools or the configuration: read the [release notes](https://github.com/wallforfry/liasse/releases) before upgrading. The design is in [`docs/spec.md`](docs/spec.md).
 
 <!-- #endregion status -->
 
