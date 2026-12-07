@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
   - eval
+  - site
 
 onlyBuiltDependencies:
   - esbuild
