@@ -3,15 +3,18 @@ import { GITHUB_REPOSITORY, LINK_TARGETS } from './pages.ts';
 
 const SCHEME = /^[a-z][a-z\d+.-]*:/i;
 
+export type EntryKind = 'file' | 'directory';
+
 /**
  * The href a relative link of the repository takes on the site: the route of a published file,
  * or the page of any other file on GitHub. `from` is the directory the link resolves from, from
- * the repository root. Returns `undefined` for a link the site leaves as written.
+ * the repository root. Returns `undefined` for a link the site leaves as written, which includes
+ * a link to nothing in the repository: VitePress then reports it as a dead link.
  */
 export const resolveLink = (
   href: string,
   from: string,
-  isDirectory: (path: string) => boolean,
+  kindOf: (path: string) => EntryKind | undefined,
 ): string | undefined => {
   if (href === '' || href.startsWith('#') || href.startsWith('/') || SCHEME.test(href)) {
     return undefined;
@@ -27,6 +30,9 @@ export const resolveLink = (
   if (route !== undefined) {
     return `${route}${anchor}`;
   }
-  const kind = isDirectory(path) ? 'tree' : 'blob';
-  return `${GITHUB_REPOSITORY}/${kind}/main/${path}${anchor}`;
+  const kind = kindOf(path);
+  if (kind === undefined) {
+    return undefined;
+  }
+  return `${GITHUB_REPOSITORY}/${kind === 'directory' ? 'tree' : 'blob'}/main/${path}${anchor}`;
 };

@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- `vitepress` pinned to `1.6.4`, the only dependency of `site/`, a dev dependency.
+- `vitepress` pinned to `1.6.4`, and the `vue` it installs, the only dependencies of `site/`, dev dependencies: the compiled pages import `vue` from outside the package.
 - `@liasse/site` is `private: true` and has no `build` script.
 - Base `/liasse/`; GitHub URLs `https://github.com/wallforfry/liasse/blob/main/<path>` for a file, `/tree/main/<path>` for a directory.
 - Published files: `README.md` (through the landing page), `docs/deployment.md`, `docs/spec.md`, `eval/README.md`, `packages/sdk/README.md`, `CONTRIBUTING.md`, `site/index.md`. No other Markdown file becomes a page.

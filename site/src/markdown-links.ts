@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import type { MarkdownRenderer } from 'vitepress';
-import { resolveLink } from './links.ts';
+import { type EntryKind, resolveLink } from './links.ts';
 import { PAGES } from './pages.ts';
 
 type Token = ReturnType<MarkdownRenderer['parse']>[number];
@@ -36,8 +36,13 @@ const linksOf = (tokens: readonly Token[]): readonly Token[] =>
 export const linkRewrite =
   (root: string) =>
   (md: MarkdownRenderer): void => {
-    const isDirectory = (path: string): boolean =>
-      statSync(join(root, path), { throwIfNoEntry: false })?.isDirectory() ?? false;
+    const kindOf = (path: string): EntryKind | undefined => {
+      const entry = statSync(join(root, path), { throwIfNoEntry: false });
+      if (entry === undefined) {
+        return undefined;
+      }
+      return entry.isDirectory() ? 'directory' : 'file';
+    };
     md.core.ruler.after('inline', 'liasse-link-rewrite', (state) => {
       const sourceFile = sourceFileOf(state.env);
       if (sourceFile === undefined) {
@@ -46,7 +51,7 @@ export const linkRewrite =
       const from = linkBaseOf(relative(root, sourceFile).split(sep).join('/'));
       linksOf(state.tokens).forEach((token) => {
         const href = token.attrGet('href');
-        const resolved = href === null ? undefined : resolveLink(href, from, isDirectory);
+        const resolved = href === null ? undefined : resolveLink(href, from, kindOf);
         if (resolved !== undefined) {
           token.attrSet('href', resolved);
         }

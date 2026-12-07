@@ -30,7 +30,7 @@ Liasse has no public page beyond its GitHub repository. A site at `https://wallf
 
 ## Design
 
-- **Package.** `site/`, `@liasse/site`, private, added to `pnpm-workspace.yaml`. `vitepress@1.6.4` as its only dev dependency.
+- **Package.** `site/`, `@liasse/site`, private, added to `pnpm-workspace.yaml`. `vitepress@1.6.4` and the `vue` it installs as its only dev dependencies (the compiled pages import `vue` from outside the package).
 - **Sources.** `srcDir` is the repository root; only the six files above and `site/index.md` become pages. Everything else is excluded explicitly, so a new Markdown file elsewhere is never published by accident.
 - **Routes.** `/` (landing), `/deployment`, `/spec`, `/eval`, `/sdk`, `/contributing`, under the base `/liasse/`. `README.md` is included in the landing page rather than routed on its own.
 - **Links.** A relative link between two published files resolves to the page of its target. A relative link to any other file of the repository (`.env.example`, `docker-compose.yml`, `examples/`, a design spec) is rewritten to its URL on GitHub at `main` (`blob` for a file, `tree` for a directory). The rewrite is a small markdown-it plugin with its own unit tests.

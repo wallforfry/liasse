@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitepress';
 import { linkRewrite } from '../src/markdown-links.ts';
 import { DOCUMENTATION, GITHUB_REPOSITORY, LANDING, PAGES } from '../src/pages.ts';
-import { unpublishedMarkdown } from '../src/sources.ts';
+import { publishedPagesMismatch, unpublishedMarkdown } from '../src/sources.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const VUE = dirname(createRequire(import.meta.url).resolve('vue/package.json'));
@@ -47,6 +47,12 @@ export default defineConfig({
     pageData.filePath === LANDING.source
       ? { frontmatter: { ...pageData.frontmatter, hero: HERO } }
       : undefined,
+  buildEnd: (siteConfig) => {
+    const mismatch = publishedPagesMismatch(siteConfig.pages);
+    if (mismatch !== undefined) {
+      throw new Error(`The site publishes other pages than site/src/pages.ts names: ${mismatch}`);
+    }
+  },
   themeConfig: {
     logo: `/${LOGO}`,
     nav: [
