@@ -20,6 +20,8 @@ export interface Landing {
 const PITCH = /^\*\*(?<text>[^*]+)\*\*\s+(?<tagline>.+)$/;
 const REASON = /^- \*\*(?<title>[^*]+?)\.\*\*\s+(?<details>.+)$/;
 const ITEM = '- ';
+const COMMENT = /^<!--.*-->\s*$/;
+const NESTED_ITEM = /^\s+(?:[-*+]|\d+[.)])\s/;
 
 const whySection = (lines: readonly string[]): readonly string[] => {
   const start = lines.indexOf('## Why');
@@ -41,12 +43,14 @@ const itemsOf = (lines: readonly string[]): readonly string[] =>
       return [...items, line];
     }
     // An HTML comment, such as the start of an include region, renders as nothing.
-    if (line.trim() === '' || line.startsWith('<!--')) {
+    if (line.trim() === '' || COMMENT.test(line)) {
       return items;
     }
     const last = items.at(-1);
-    if (last === undefined || !/^\s/.test(line)) {
-      throw new Error(`README.md has a line under "## Why" outside its list: ${line}`);
+    if (last === undefined || !/^\s/.test(line) || NESTED_ITEM.test(line)) {
+      throw new Error(
+        `README.md has a line under "## Why" that is not a reason or an indented continuation of one: ${line}`,
+      );
     }
     return [...items.slice(0, -1), `${last} ${line.trim()}`];
   }, []);

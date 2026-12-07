@@ -61,7 +61,18 @@ describe('landingOf', () => {
   it('refuses a line under Why after its list starts that belongs to no item', () => {
     expect(() =>
       landingOf(README.replace('- **Second point.**', 'Loose text.\n\n- **Second point.**')),
-    ).toThrow('README.md has a line under "## Why" outside its list: Loose text.');
+    ).toThrow(
+      'README.md has a line under "## Why" that is not a reason or an indented continuation of one: Loose text.',
+    );
+  });
+
+  it('refuses a nested list item and a comment followed by text', () => {
+    expect(() => landingOf(README.replace('One thing.', 'One thing.\n  - a sub item'))).toThrow(
+      'an indented continuation of one:   - a sub item',
+    );
+    expect(() =>
+      landingOf(README.replace('One thing.', 'One thing.\n<!-- note --> Visible text.')),
+    ).toThrow('an indented continuation of one: <!-- note --> Visible text.');
   });
 
   it('refuses a Why without its lead paragraph', () => {
