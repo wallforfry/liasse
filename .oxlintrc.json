@@ -10,7 +10,7 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": ["**/dist/", "**/coverage/", "**/migrations/"],
+  "ignorePatterns": ["**/dist/", "**/coverage/", "**/migrations/", "**/.vitepress/cache/"],
   "rules": {
     "constructor-super": "error",
     "for-direction": "error",

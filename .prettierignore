@@ -10,3 +10,4 @@ CHANGELOG.md
 docs/spec.md
 # Written by the corpus generator, byte for byte.
 eval/corpus/
+.vitepress/cache/
