@@ -1,19 +1,12 @@
 name: Pages
 
-# The site renders the Markdown files of the repository: a pull request that changes Markdown
-# only skips the build of CI, so this workflow builds the site for it, and fails on a dead link.
+# The site renders the Markdown files of the repository and fails on a link to any file missing
+# from it, so any change can break it: no path filter. A pull request that changes Markdown only
+# skips the build of CI, and this workflow is what builds the site for it.
 on:
   pull_request:
-    paths: &paths
-      - '**/*.md'
-      - 'site/**'
-      - 'apps/web/public/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/pages.yml'
   push:
     branches: [main]
-    paths: *paths
   workflow_dispatch:
 
 permissions:

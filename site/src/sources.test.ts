@@ -1,9 +1,10 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PAGES } from './pages.ts';
-import { publishedPagesMismatch, unpublishedMarkdown } from './sources.ts';
+import { publishedPagesMismatch, repositoryKinds, unpublishedMarkdown } from './sources.ts';
 
 const roots: string[] = [];
 
@@ -61,5 +62,23 @@ describe('publishedPagesMismatch', () => {
     expect(publishedPagesMismatch(pages)).toBe(
       'published but not in PAGES: AGENTS.md; in PAGES but not published: docs/spec.md',
     );
+  });
+});
+
+describe('repositoryKinds', () => {
+  it('knows the files git tracks or would track, and the directories that hold them', () => {
+    const root = repositoryWith('examples/curl/list.sh', 'LICENSE', '.env', 'node_modules/a/x.md');
+    writeFileSync(join(root, '.gitignore'), '.env\nnode_modules/\n');
+    execFileSync('git', ['init', '--quiet'], { cwd: root });
+    execFileSync('git', ['add', 'LICENSE'], { cwd: root });
+    const kindOf = repositoryKinds(root);
+    expect(kindOf('LICENSE')).toBe('file');
+    expect(kindOf('examples/curl/list.sh')).toBe('file');
+    expect(kindOf('examples')).toBe('directory');
+    expect(kindOf('examples/curl')).toBe('directory');
+    expect(kindOf('.env')).toBeUndefined();
+    expect(kindOf('node_modules/a/x.md')).toBeUndefined();
+    expect(kindOf('license')).toBeUndefined();
+    expect(kindOf('missing.yml')).toBeUndefined();
   });
 });

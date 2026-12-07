@@ -1,8 +1,8 @@
-import { statSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, relative, sep } from 'node:path';
 import type { MarkdownRenderer } from 'vitepress';
-import { type EntryKind, type LinkResolution, resolveLink } from './links.ts';
+import { type LinkResolution, resolveLink } from './links.ts';
 import { PAGES } from './pages.ts';
+import { repositoryKinds } from './sources.ts';
 
 type Token = ReturnType<MarkdownRenderer['parse']>[number];
 
@@ -39,13 +39,7 @@ const linksOf = (tokens: readonly Token[]): readonly Token[] =>
 export const linkRewrite =
   (root: string) =>
   (md: MarkdownRenderer): void => {
-    const kindOf = (path: string): EntryKind | undefined => {
-      const entry = statSync(join(root, path), { throwIfNoEntry: false });
-      if (entry === undefined) {
-        return undefined;
-      }
-      return entry.isDirectory() ? 'directory' : 'file';
-    };
+    const kindOf = repositoryKinds(root);
     md.core.ruler.after('inline', 'liasse-link-rewrite', (state) => {
       const sourceFile = sourceFileOf(state.env);
       if (sourceFile === undefined) {

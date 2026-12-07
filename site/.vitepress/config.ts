@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitepress';
+import { builtSiteGaps } from '../src/built-site.ts';
 import { linkRewrite } from '../src/markdown-links.ts';
 import { DOCUMENTATION, GITHUB_REPOSITORY, LANDING, PAGES } from '../src/pages.ts';
 import { publishedPagesMismatch, unpublishedMarkdown } from '../src/sources.ts';
@@ -51,6 +52,10 @@ export default defineConfig({
     const mismatch = publishedPagesMismatch(siteConfig.pages);
     if (mismatch !== undefined) {
       throw new Error(`The site publishes other pages than site/src/pages.ts names: ${mismatch}`);
+    }
+    const gaps = builtSiteGaps(siteConfig.outDir);
+    if (gaps.length > 0) {
+      throw new Error(`The built site lacks ${gaps.join(', ')}`);
     }
   },
   themeConfig: {

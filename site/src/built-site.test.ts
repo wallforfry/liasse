@@ -1,0 +1,64 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { builtSiteGaps } from './built-site.ts';
+
+const COMPLETE: Readonly<Record<string, string>> = {
+  'index.html': '<div class="VPHero has-image"></div><h2 id="start-in-5-minutes">Start</h2>',
+  'deployment.html': '<aside class="VPSidebar"></aside>',
+  'spec.html': '',
+  'sdk.html': '',
+  'eval.html': '',
+  'contributing.html': '',
+  'favicon.svg': '<svg/>',
+  'assets/chunks/@localSearchIndexroot.abc.js': '',
+};
+
+const outDirs: string[] = [];
+
+const siteWith = (files: Readonly<Record<string, string>>): string => {
+  const outDir = mkdtempSync(join(tmpdir(), 'liasse-site-dist-'));
+  outDirs.push(outDir);
+  Object.entries(files).forEach(([file, content]) => {
+    mkdirSync(dirname(join(outDir, file)), { recursive: true });
+    writeFileSync(join(outDir, file), content);
+  });
+  return outDir;
+};
+
+const without = (...files: readonly string[]): Readonly<Record<string, string>> =>
+  Object.fromEntries(Object.entries(COMPLETE).filter(([file]) => !files.includes(file)));
+
+afterEach(() => {
+  outDirs.splice(0).forEach((outDir) => {
+    rmSync(outDir, { recursive: true, force: true });
+  });
+});
+
+describe('builtSiteGaps', () => {
+  it('finds nothing missing in a complete site', () => {
+    expect(builtSiteGaps(siteWith(COMPLETE))).toEqual([]);
+  });
+
+  it('names a missing page, the favicon and the search index', () => {
+    expect(
+      builtSiteGaps(
+        siteWith(without('spec.html', 'favicon.svg', 'assets/chunks/@localSearchIndexroot.abc.js')),
+      ),
+    ).toEqual(['the page spec.html', 'the local search index', 'the favicon']);
+  });
+
+  it('names a landing page without its hero or the README', () => {
+    expect(builtSiteGaps(siteWith({ ...COMPLETE, 'index.html': '<p>Liasse</p>' }))).toEqual([
+      'the hero of the landing page',
+      'the README on the landing page',
+    ]);
+  });
+
+  it('names a page without the sidebar', () => {
+    expect(builtSiteGaps(siteWith({ ...COMPLETE, 'deployment.html': '<p></p>' }))).toEqual([
+      'the sidebar',
+    ]);
+  });
+});
