@@ -6,7 +6,8 @@ Liasse has no public page beyond its GitHub repository. A site at `https://wallf
 
 ## Goals
 
-- A landing page: a short hero (name, one-line tagline, links to "Get started" and GitHub), then the body of `README.md` from `## Why` on.
+- A landing page: a hero (name, the bold pitch of `README.md`, links to "Get started", the design and GitHub), the paragraph that opens `## Why` above one card per reason listed under it, the status of the project, then the body of `README.md` from `## Start in 5 minutes` on.
+- The Mermaid diagrams of the published files drawn as diagrams, not shown as their source.
 - The user documentation as pages, rendered from the Markdown files where they already live: `README.md`, `docs/deployment.md`, `docs/spec.md`, `eval/README.md`, `packages/sdk/README.md`, `CONTRIBUTING.md`.
 - Local full-text search, navigation and a sidebar.
 - Built on every pull request and every push to `main`, deployed on every push to `main`.
@@ -18,7 +19,7 @@ Liasse has no public page beyond its GitHub repository. A site at `https://wallf
 
 ## Anti-goals
 
-- **Copied content.** The Markdown files of the repository stay the single source of truth. The only text written for the site is the hero of the landing page and the navigation labels. The README body reaches the landing page through VitePress file inclusion, never a copy.
+- **Copied content.** The Markdown files of the repository stay the single source of truth. The only text written for the site is the name and the action labels of the hero and the navigation labels. The README reaches the landing page through VitePress file inclusion of its `status` and `landing` regions, and the hero, the lead and the cards are read from it at build time by `site/src/readme.ts`, never a copy: the build fails when the README loses its pitch, its lead paragraph or its reasons, or holds a list item under `## Why` of another shape.
 - **Anything in the image.** The site is a private workspace package with dev dependencies only; the Docker image (`pnpm --filter @liasse/server...`) never sees it.
 - **A broken link published.** The build fails on a dead link (VitePress default, kept).
 
@@ -30,7 +31,8 @@ Liasse has no public page beyond its GitHub repository. A site at `https://wallf
 
 ## Design
 
-- **Package.** `site/`, `@liasse/site`, private, added to `pnpm-workspace.yaml`. `vitepress@1.6.4` and the `vue` it installs as its only dev dependencies (the compiled pages import `vue` from outside the package).
+- **Package.** `site/`, `@liasse/site`, private, added to `pnpm-workspace.yaml`. Its dev dependencies: `vitepress@1.6.4`, the `vue` it installs (the compiled pages import `vue` from outside the package), `mermaid@12.4.1` (117 packages, 206 MB measured alone, loaded in the browser only by a page with a diagram) and the `jsdom` of `apps/web`, for the test that parses every diagram.
+- **Diagrams.** A `mermaid` fence is rendered as an escaped `<pre class="mermaid-diagram" v-pre>` and drawn in the browser by the theme, in strict security mode, again on a change of theme. `site/src/diagram-syntax.test.ts` parses every diagram of the published files with Mermaid under a jsdom window, so a syntax error fails the tests instead of shipping Mermaid's error box.
 - **Sources.** `srcDir` is the repository root; only the six files above and `site/index.md` become pages. Everything else is excluded explicitly, so a new Markdown file elsewhere is never published by accident.
 - **Routes.** `/` (landing), `/deployment`, `/spec`, `/eval`, `/sdk`, `/contributing`, under the base `/liasse/`. `README.md` is included in the landing page rather than routed on its own.
 - **Links.** A relative link between two published files resolves to the page of its target. A relative link to any other file of the repository (`.env.example`, `docker-compose.yml`, `examples/`, a design spec) is rewritten to its URL on GitHub at `main` (`blob` for a file, `tree` for a directory). The rewrite is a small markdown-it plugin with its own unit tests.

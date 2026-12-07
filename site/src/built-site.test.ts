@@ -7,10 +7,11 @@ import { builtSiteGaps } from './built-site.ts';
 const COMPLETE: Readonly<Record<string, string>> = {
   'index.html':
     '<link rel="icon"><div class="VPHero has-image"><img class="VPImage image-src"></div>' +
+    '<p class="landing-lead">Lead</p><article class="VPFeature"></article><p>Status: early</p>' +
     '<h2 id="start-in-5-minutes">Start</h2>',
   'deployment.html':
     '<img class="VPImage logo"><a class="VPNavBarMenuLink"></a><aside class="VPSidebar"></aside>',
-  'spec.html': '',
+  'spec.html': '<pre class="mermaid-diagram" v-pre>flowchart LR</pre>',
   'sdk.html': '',
   'eval.html': '',
   'contributing.html': '',
@@ -44,21 +45,35 @@ describe('builtSiteGaps', () => {
     expect(builtSiteGaps(siteWith(COMPLETE))).toEqual([]);
   });
 
-  it('names a missing page, the favicon and the search index', () => {
+  it('names a missing page, what it held, the favicon and the search index', () => {
     expect(
       builtSiteGaps(
         siteWith(without('spec.html', 'favicon.svg', 'assets/chunks/@localSearchIndexroot.abc.js')),
       ),
-    ).toEqual(['the page spec.html', 'the local search index', 'the favicon']);
+    ).toEqual([
+      'the page spec.html',
+      'the diagrams of the design',
+      'the local search index',
+      'the favicon',
+    ]);
   });
 
   it('names a landing page without its hero, the README, the hero image or the favicon link', () => {
     expect(builtSiteGaps(siteWith({ ...COMPLETE, 'index.html': '<p>Liasse</p>' }))).toEqual([
       'the hero of the landing page',
       'the README on the landing page',
+      'the lead of the feature cards',
+      'the feature cards',
+      'the status of the project',
       'the hero image',
       'the favicon link',
     ]);
+  });
+
+  it('names a design without its diagrams', () => {
+    expect(
+      builtSiteGaps(siteWith({ ...COMPLETE, 'spec.html': '<pre>flowchart LR</pre>' })),
+    ).toEqual(['the diagrams of the design']);
   });
 
   it('names a page without the sidebar, the nav bar links or the header logo', () => {

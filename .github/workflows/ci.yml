@@ -187,7 +187,8 @@ jobs:
 
   # The project site renders the Markdown files and fails on a link to any file missing from the
   # repository, so any change can break it: it builds on every pull request, Markdown-only ones
-  # included, and `pages.yml` deploys it from main.
+  # included, and `pages.yml` deploys it from main. Its tests run here too, since they parse the
+  # diagrams of the Markdown files, which `test` skips on a Markdown-only pull request.
   site:
     name: Site
     runs-on: ubuntu-latest
@@ -198,7 +199,9 @@ jobs:
         with:
           node-version-file: package.json
           cache: pnpm
-      - run: pnpm install --frozen-lockfile --filter @liasse/site
+      # The whole workspace: Vitest and the configuration of its projects are at the root.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm vitest run --project site
       - run: pnpm site:build
 
   # The one check the ruleset of `main` requires. A job skipped by its condition still reports

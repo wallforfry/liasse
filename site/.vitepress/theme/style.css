@@ -1,0 +1,137 @@
+/* The colours of the knowledge graph of the web UI (apps/web/src/index.css): documents in blue,
+   entities in purple. */
+:root {
+  --liasse-blue: oklch(0.546 0.245 262.881);
+  --liasse-blue-light: oklch(0.707 0.165 254.624);
+  --liasse-purple: oklch(0.558 0.288 302.321);
+  --liasse-purple-light: oklch(0.714 0.203 305.504);
+
+  --vp-c-brand-1: var(--liasse-blue);
+  --vp-c-brand-2: oklch(0.488 0.243 264.376);
+  --vp-c-brand-3: var(--liasse-blue);
+  --vp-c-brand-soft: oklch(0.546 0.245 262.881 / 0.14);
+
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(
+    120deg,
+    var(--liasse-blue) 15%,
+    var(--liasse-purple)
+  );
+  --vp-home-hero-image-background-image: linear-gradient(
+    -45deg,
+    var(--liasse-blue-light) 50%,
+    var(--liasse-purple-light) 50%
+  );
+  --vp-home-hero-image-filter: blur(72px);
+}
+
+.dark {
+  --vp-c-brand-1: var(--liasse-blue-light);
+  --vp-c-brand-2: oklch(0.623 0.214 259.815);
+  --vp-c-brand-3: oklch(0.488 0.243 264.376);
+  --vp-c-brand-soft: oklch(0.707 0.165 254.624 / 0.16);
+
+  --vp-home-hero-name-background: linear-gradient(
+    120deg,
+    var(--liasse-blue-light) 15%,
+    var(--liasse-purple-light)
+  );
+}
+
+/* The logo is a dark tile: drawn at the size of an app icon, over the glow, not as a picture. */
+.VPHero .image-src {
+  width: 128px;
+  max-width: 128px;
+  border-radius: 28px;
+  box-shadow:
+    0 24px 48px -12px oklch(0.3 0.1 265 / 0.45),
+    0 0 0 1px oklch(1 0 0 / 0.08);
+}
+
+@media (min-width: 640px) {
+  .VPHero .image-src {
+    width: 168px;
+    max-width: 168px;
+    border-radius: 36px;
+  }
+}
+
+@media (min-width: 960px) {
+  .VPHero .image-src {
+    width: 200px;
+    max-width: 200px;
+    border-radius: 44px;
+  }
+}
+
+.VPHero .tagline {
+  max-width: 560px;
+}
+
+.VPFeature .title {
+  font-size: 17px;
+}
+
+/* The README below the hero and the feature cards. */
+.landing {
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 48px 24px 96px;
+}
+
+@media (min-width: 640px) {
+  .landing {
+    padding: 64px 48px 128px;
+  }
+}
+
+@media (min-width: 960px) {
+  .landing {
+    padding: 64px 64px 128px;
+  }
+}
+
+.vp-doc pre.mermaid-diagram {
+  display: flex;
+  justify-content: center;
+  margin: 24px 0;
+  padding: 24px;
+  overflow-x: auto;
+  border-radius: 12px;
+  background-color: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  white-space: pre;
+}
+
+.vp-doc pre.mermaid-diagram[data-processed='true'] {
+  white-space: normal;
+}
+
+/* The paragraph that opens "Why" in the README, above the cards. */
+.landing-lead {
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 0 24px 24px;
+  color: var(--vp-c-text-2);
+  font-size: 18px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+@media (min-width: 640px) {
+  .landing-lead {
+    padding: 0 48px 32px;
+  }
+}
+
+/* VitePress lays five cards out four and one: three and two, centred. */
+.VPFeatures .items {
+  justify-content: center;
+}
+
+@media (min-width: 960px) {
+  .VPFeatures .items:has(> .item:nth-child(5):last-child) > .item {
+    width: calc(100% / 3);
+  }
+}
