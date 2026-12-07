@@ -52,6 +52,18 @@ describe('landingOf', () => {
     );
   });
 
+  it('joins the wrapped lines of a reason', () => {
+    expect(
+      landingOf(README.replace('- **First.** One thing.', '- **First.** One\n  thing.')).reasons[0],
+    ).toEqual({ title: 'First', details: 'One thing.' });
+  });
+
+  it('refuses a line under Why after its list starts that belongs to no item', () => {
+    expect(() =>
+      landingOf(README.replace('- **Second point.**', 'Loose text.\n\n- **Second point.**')),
+    ).toThrow('README.md has a line under "## Why" outside its list: Loose text.');
+  });
+
   it('refuses a Why without its lead paragraph', () => {
     expect(() => landingOf(README.replace('Lead sentence.', ''))).toThrow(
       'README.md has no paragraph under "## Why" before its list',

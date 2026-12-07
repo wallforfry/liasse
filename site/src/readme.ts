@@ -32,9 +32,29 @@ const whySection = (lines: readonly string[]): readonly string[] => {
 };
 
 /**
+ * The items of a list, each with its indented continuation lines joined to it. Any other line
+ * after the list starts would be lost from the cards, so it is refused.
+ */
+const itemsOf = (lines: readonly string[]): readonly string[] =>
+  lines.reduce<readonly string[]>((items, line) => {
+    if (line.startsWith(ITEM)) {
+      return [...items, line];
+    }
+    // An HTML comment, such as the start of an include region, renders as nothing.
+    if (line.trim() === '' || line.startsWith('<!--')) {
+      return items;
+    }
+    const last = items.at(-1);
+    if (last === undefined || !/^\s/.test(line)) {
+      throw new Error(`README.md has a line under "## Why" outside its list: ${line}`);
+    }
+    return [...items.slice(0, -1), `${last} ${line.trim()}`];
+  }, []);
+
+/**
  * The hero and the feature cards of the landing page, read from the README: the paragraph that
- * opens with a bold pitch, and the paragraph and the bold list items under `## Why`. The README stays the one
- * place they are written.
+ * opens with a bold pitch, and the paragraph and the bold list items under `## Why`. The README
+ * stays the one place they are written.
  */
 export const landingOf = (readme: string): Landing => {
   const lines = readme.split('\n');
@@ -45,21 +65,19 @@ export const landingOf = (readme: string): Landing => {
     throw new Error('README.md has no paragraph that opens with a bold pitch');
   }
   const why = whySection(lines);
-  const reasons = why
-    .filter((line) => line.startsWith(ITEM))
-    .map((line) => {
-      const groups = REASON.exec(line)?.groups;
-      if (groups?.title === undefined || groups.details === undefined) {
-        throw new Error(
-          `README.md has a list item under "## Why" that is not "- **Title.** Details": ${line}`,
-        );
-      }
-      return { title: groups.title, details: groups.details };
-    });
+  const firstItem = why.findIndex((line) => line.startsWith(ITEM));
+  const reasons = itemsOf(firstItem === -1 ? [] : why.slice(firstItem)).map((item) => {
+    const groups = REASON.exec(item)?.groups;
+    if (groups?.title === undefined || groups.details === undefined) {
+      throw new Error(
+        `README.md has a list item under "## Why" that is not "- **Title.** Details": ${item}`,
+      );
+    }
+    return { title: groups.title, details: groups.details };
+  });
   if (reasons.length === 0) {
     throw new Error('README.md has no bold list items under "## Why"');
   }
-  const firstItem = why.findIndex((line) => line.startsWith(ITEM));
   const lead = why
     .slice(0, firstItem)
     .map((line) => line.trim())
