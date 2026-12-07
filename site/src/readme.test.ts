@@ -58,6 +58,13 @@ describe('landingOf', () => {
     ).toEqual({ title: 'First', details: 'One thing.' });
   });
 
+  it('leaves an indented comment out of the text of its reason', () => {
+    expect(landingOf(README.replace('One thing.', 'One thing.\n  <!-- x -->')).reasons[0]).toEqual({
+      title: 'First',
+      details: 'One thing.',
+    });
+  });
+
   it('refuses a line under Why after its list starts that belongs to no item', () => {
     expect(() =>
       landingOf(README.replace('- **Second point.**', 'Loose text.\n\n- **Second point.**')),

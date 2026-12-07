@@ -43,7 +43,7 @@ const itemsOf = (lines: readonly string[]): readonly string[] =>
       return [...items, line];
     }
     // An HTML comment, such as the start of an include region, renders as nothing.
-    if (line.trim() === '' || COMMENT.test(line)) {
+    if (line.trim() === '' || COMMENT.test(line.trim())) {
       return items;
     }
     const last = items.at(-1);
