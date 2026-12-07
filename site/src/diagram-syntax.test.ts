@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { createMarkdownRenderer } from 'vitepress';
@@ -16,20 +17,43 @@ const md = await createMarkdownRenderer(ROOT);
 Object.assign(globalThis, { window: new JSDOM('').window });
 const { default: mermaid } = await import('mermaid');
 
+const INCLUDE = /<!--@include:\s*(?<path>[^#\s]+)(?:#\S+)?\s*-->/g;
+
+const textOf = (source: string): string => readFileSync(join(ROOT, source), 'utf8');
+
+/**
+ * A published file and the files it includes, which `md.parse` does not expand: VitePress does
+ * that before parsing. An included file is taken whole, a superset of its included regions.
+ */
+const sourcesOf = (source: string): readonly string[] => [
+  source,
+  ...[...textOf(source).matchAll(INCLUDE)].flatMap((match) =>
+    match.groups?.path === undefined
+      ? []
+      : sourcesOf(relative(ROOT, join(ROOT, dirname(source), match.groups.path))),
+  ),
+];
+
 const diagramsOf = (source: string): readonly string[] =>
   md
-    .parse(readFileSync(new URL(`../../${source}`, import.meta.url), 'utf8'), {})
+    .parse(textOf(source), {})
     .filter((token) => token.type === 'fence' && isMermaidFence(token.info))
     .map((token) => token.content);
 
-const DIAGRAMS = PAGES.flatMap((page) =>
-  diagramsOf(page.source).map((diagram, index) => ({
-    name: `${page.source} #${String(index + 1)}`,
+const SOURCES = [...new Set(PAGES.flatMap((page) => sourcesOf(page.source)))];
+
+const DIAGRAMS = SOURCES.flatMap((source) =>
+  diagramsOf(source).map((diagram, index) => ({
+    name: `${source} #${String(index + 1)}`,
     diagram,
   })),
 );
 
 describe('the Mermaid diagrams of the published pages', () => {
+  it('include the files the landing page includes', () => {
+    expect(SOURCES).toContain('README.md');
+  });
+
   it('include the diagrams of the design', () => {
     expect(DIAGRAMS.some(({ name }) => name.startsWith('docs/spec.md'))).toBe(true);
   });
