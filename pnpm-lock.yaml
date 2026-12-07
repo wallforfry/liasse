@@ -337,6 +337,9 @@ importers:
 
   site:
     devDependencies:
+      jsdom:
+        specifier: 31.0.1
+        version: 31.0.1(@noble/hashes@2.4.0)
       mermaid:
         specifier: 12.4.1
         version: 12.4.1
