@@ -185,12 +185,28 @@ jobs:
       - run: pnpm --filter @liasse/web build
       - run: pnpm test:paradedb
 
+  # The project site renders the Markdown files and fails on a link to any file missing from the
+  # repository, so any change can break it: it builds on every pull request, Markdown-only ones
+  # included, and `pages.yml` deploys it from main.
+  site:
+    name: Site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @liasse/site
+      - run: pnpm site:build
+
   # The one check the ruleset of `main` requires. A job skipped by its condition still reports
   # under its unexpanded name (`Build, test (${{ matrix.shard }}/3)`), so the ruleset cannot
   # require the jobs themselves.
   checks:
     name: Checks
-    needs: [commits, changes, format, lint, typecheck, test, bm25]
+    needs: [commits, changes, format, lint, typecheck, test, bm25, site]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:

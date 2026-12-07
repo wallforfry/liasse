@@ -10,3 +10,5 @@ coverage/
 /data/
 publish.sh
 /eval-*.json
+# VitePress caches its dependencies here.
+.vitepress/cache/

@@ -26,6 +26,8 @@
     "eval:run": "pnpm --filter @liasse/eval harness",
     "format": "prettier --write .",
     "lint": "oxlint --type-aware --max-warnings 0 --report-unused-disable-directives-severity=error && prettier --check .",
+    "site:build": "pnpm --filter @liasse/site generate",
+    "site:dev": "pnpm --filter @liasse/site dev",
     "test": "vitest run",
     "test:models": "vitest run --config packages/core/vitest.models.config.ts",
     "test:paradedb": "vitest run --config vitest.paradedb.config.ts",

@@ -1,0 +1,25 @@
+{
+  "name": "@liasse/site",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Liasse project site: the documentation of the repository, rendered by VitePress for GitHub Pages",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wallforfry/liasse.git",
+    "directory": "site"
+  },
+  "type": "module",
+  "engines": {
+    "node": "^22.12.0 || ^24.22.3 || >=26.5.1"
+  },
+  "scripts": {
+    "dev": "vitepress dev",
+    "generate": "vitepress build",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4",
+    "vue": "3.5.47"
+  }
+}

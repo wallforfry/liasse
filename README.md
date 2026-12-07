@@ -1,5 +1,9 @@
 # Liasse
 
+[Website and documentation](https://wallforfry.github.io/liasse/)
+
+<!-- #region landing -->
+
 **Lightweight, agent-first document management.** Hand Liasse your documents; it reads them, files them into types it evolves on its own, tracks key dates and links between documents, and exposes everything to your agents over MCP.
 
 > **Status:** early, before 1.0; the first release is [v0.1.0](https://github.com/wallforfry/liasse/releases/tag/v0.1.0). Ingestion, classification and extraction, the evolving type registry, consolidation, the knowledge layer, hybrid search, the REST API, MCP, the TypeScript SDK and the web UI are in place. The design is in [`docs/spec.md`](docs/spec.md).
@@ -70,3 +74,5 @@ Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) and the [code of conduct](CODE_
 ## License
 
 [AGPL-3.0](LICENSE)
+
+<!-- #endregion landing -->
