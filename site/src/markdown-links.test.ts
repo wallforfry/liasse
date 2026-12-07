@@ -38,6 +38,12 @@ describe('linkRewrite', () => {
     ).toContain('href="/spec"');
   });
 
+  it('fails the render on a link to a file missing from the repository', async () => {
+    await expect(render('[f](missing.yml)', 'docs/deployment.md')).rejects.toThrow(
+      'Dead link in docs/deployment.md: docs/missing.yml is not in the repository',
+    );
+  });
+
   it('leaves an external link as written', async () => {
     expect(await render('[d](https://ollama.com)', 'site/index.md')).toContain(
       'href="https://ollama.com"',

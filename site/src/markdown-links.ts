@@ -1,10 +1,12 @@
 import { statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import type { MarkdownRenderer } from 'vitepress';
-import { type EntryKind, resolveLink } from './links.ts';
+import { type EntryKind, type LinkResolution, resolveLink } from './links.ts';
 import { PAGES } from './pages.ts';
 
 type Token = ReturnType<MarkdownRenderer['parse']>[number];
+
+const KEEP: LinkResolution = { kind: 'keep' };
 
 // VitePress gives a page its rewritten path in `path` and `relativePath`, and its own path in
 // `realPath`; the search index renders the files themselves and gives only `path`.
@@ -31,7 +33,8 @@ const linksOf = (tokens: readonly Token[]): readonly Token[] =>
 
 /**
  * A markdown-it plugin that rewrites the relative links of every page with `resolveLink`, from the
- * repository at `root`. It runs as a core rule, before VitePress renders and checks the links.
+ * repository at `root`, and fails the render on a link to nothing in it. It runs as a core rule,
+ * before VitePress renders and checks the links.
  */
 export const linkRewrite =
   (root: string) =>
@@ -48,12 +51,16 @@ export const linkRewrite =
       if (sourceFile === undefined) {
         return;
       }
-      const from = linkBaseOf(relative(root, sourceFile).split(sep).join('/'));
+      const source = relative(root, sourceFile).split(sep).join('/');
+      const from = linkBaseOf(source);
       linksOf(state.tokens).forEach((token) => {
         const href = token.attrGet('href');
-        const resolved = href === null ? undefined : resolveLink(href, from, kindOf);
-        if (resolved !== undefined) {
-          token.attrSet('href', resolved);
+        const resolved = href === null ? KEEP : resolveLink(href, from, kindOf);
+        if (resolved.kind === 'missing') {
+          throw new Error(`Dead link in ${source}: ${resolved.path} is not in the repository`);
+        }
+        if (resolved.kind === 'rewrite') {
+          token.attrSet('href', resolved.href);
         }
       });
     });
