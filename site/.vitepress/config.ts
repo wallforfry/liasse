@@ -67,7 +67,14 @@ export default defineConfig({
   markdown: { config: configureMarkdown },
   transformPageData: (pageData) =>
     pageData.filePath === LANDING.source
-      ? { frontmatter: { ...pageData.frontmatter, hero: HERO, features: FEATURES } }
+      ? {
+          frontmatter: {
+            ...pageData.frontmatter,
+            hero: HERO,
+            lead: renderInline(LANDING_CONTENT.lead),
+            features: FEATURES,
+          },
+        }
       : undefined,
   buildEnd: (siteConfig) => {
     const mismatch = publishedPagesMismatch(siteConfig.pages);

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PAGES } from './pages.ts';
+import { LEAD_CLASS } from './readme.ts';
 
 interface Expectation {
   readonly what: string;
@@ -25,6 +26,7 @@ const EXPECTATIONS: readonly Expectation[] = [
     what: 'the README on the landing page',
     holds: contains('index.html', 'id="start-in-5-minutes"'),
   },
+  { what: 'the lead of the feature cards', holds: contains('index.html', `class="${LEAD_CLASS}"`) },
   { what: 'the feature cards', holds: contains('index.html', 'class="VPFeature') },
   { what: 'the status of the project', holds: contains('index.html', 'Status:') },
   { what: 'the diagrams of the design', holds: contains('spec.html', 'class="mermaid-diagram"') },

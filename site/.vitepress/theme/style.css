@@ -108,13 +108,30 @@
   white-space: normal;
 }
 
-/* The README lists five reasons, which VitePress lays out four and one: three and two, centred. */
+/* The paragraph that opens "Why" in the README, above the cards. */
+.landing-lead {
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 0 24px 24px;
+  color: var(--vp-c-text-2);
+  font-size: 18px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+@media (min-width: 640px) {
+  .landing-lead {
+    padding: 0 48px 32px;
+  }
+}
+
+/* VitePress lays five cards out four and one: three and two, centred. */
 .VPFeatures .items {
   justify-content: center;
 }
 
 @media (min-width: 960px) {
-  .VPFeatures .item.grid-4 {
+  .VPFeatures .items:has(> .item:nth-child(5):last-child) > .item {
     width: calc(100% / 3);
   }
 }

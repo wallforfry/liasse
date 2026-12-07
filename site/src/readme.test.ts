@@ -26,6 +26,7 @@ describe('landingOf', () => {
     expect(landingOf(README)).toEqual({
       text: 'Short pitch.',
       tagline: 'Longer pitch, with _emphasis_.',
+      lead: 'Lead sentence.',
       reasons: [
         { title: 'First', details: 'One thing.' },
         { title: 'Second point', details: 'Another, _quoted_ thing.' },
@@ -42,6 +43,18 @@ describe('landingOf', () => {
   it('refuses a README without reasons under Why', () => {
     expect(() => landingOf(README.replace('## Why', '## Because'))).toThrow(
       'README.md has no bold list items under "## Why"',
+    );
+  });
+
+  it('refuses a list item under Why that is not a bold title and its details', () => {
+    expect(() => landingOf(README.replace('**First.**', '**First:**'))).toThrow(
+      'README.md has a list item under "## Why" that is not "- **Title.** Details": - **First:** One thing.',
+    );
+  });
+
+  it('refuses a Why without its lead paragraph', () => {
+    expect(() => landingOf(README.replace('Lead sentence.', ''))).toThrow(
+      'README.md has no paragraph under "## Why" before its list',
     );
   });
 

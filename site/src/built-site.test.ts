@@ -7,7 +7,7 @@ import { builtSiteGaps } from './built-site.ts';
 const COMPLETE: Readonly<Record<string, string>> = {
   'index.html':
     '<link rel="icon"><div class="VPHero has-image"><img class="VPImage image-src"></div>' +
-    '<article class="VPFeature"></article><p>Status: early</p>' +
+    '<p class="landing-lead">Lead</p><article class="VPFeature"></article><p>Status: early</p>' +
     '<h2 id="start-in-5-minutes">Start</h2>',
   'deployment.html':
     '<img class="VPImage logo"><a class="VPNavBarMenuLink"></a><aside class="VPSidebar"></aside>',
@@ -62,6 +62,7 @@ describe('builtSiteGaps', () => {
     expect(builtSiteGaps(siteWith({ ...COMPLETE, 'index.html': '<p>Liasse</p>' }))).toEqual([
       'the hero of the landing page',
       'the README on the landing page',
+      'the lead of the feature cards',
       'the feature cards',
       'the status of the project',
       'the hero image',
