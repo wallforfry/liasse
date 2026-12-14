@@ -30,7 +30,7 @@
     "@liasse/core": "workspace:*",
     "@liasse/mcp": "workspace:*",
     "@liasse/web": "workspace:*",
-    "hono": "^4.13.21",
+    "hono": "^4.13.23",
     "hono-openapi": "^1.6.0",
     "zod": "^4.6.7"
   },
