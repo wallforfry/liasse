@@ -34,15 +34,15 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && pnpm -r typecheck"
   },
   "devDependencies": {
-    "@changesets/cli": "^3.0.3",
-    "@commitlint/cli": "^21.2.4",
-    "@commitlint/config-conventional": "^21.2.4",
-    "@oxlint/plugins": "^1.96.0",
-    "@types/node": "^26.6.6",
-    "oxlint": "^1.96.0",
+    "@changesets/cli": "^3.1.0",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@oxlint/plugins": "^1.97.0",
+    "@types/node": "^26.6.11",
+    "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }
