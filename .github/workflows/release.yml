@@ -54,7 +54,7 @@ jobs:
           node-version-file: package.json
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: changesets/action@v2.1.2
+      - uses: changesets/action@v2.2.0
         with:
           version-script: pnpm exec changeset version
           # The commit goes through the GitHub API, authored by github-actions[bot]: the DCO check
