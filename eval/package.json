@@ -30,7 +30,7 @@
     "@liasse/core": "workspace:*",
     "@liasse/sdk": "workspace:*",
     "@liasse/server": "workspace:*",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@types/heic-decode": "^2.0.1",
     "drizzle-orm": "^0.45.4",
     "heic-decode": "^2.1.0",
